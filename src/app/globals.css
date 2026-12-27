@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --bg-cream: #F8F7F1;
+  --surface: #FFFFFF;
+  --primary: #285943;
+  --secondary: #6B9B65;
+  --accent: #E9DDC5;
+  --text-ink: #26352B;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #F8F7F1;
+  color: #26352B;
+  font-family: var(--font-sans), "DM Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, .font-serif, .font-sans {
+  font-family: var(--font-sans), "DM Sans", system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.btn-primary {
+  background-color: #285943;
+  color: #FFFFFF;
+  transition: background-color 180ms ease, transform 150ms ease;
+}
+.btn-primary:hover {
+  background-color: #1f4735;
+}
+.btn-primary:active {
+  transform: scale(0.99);
+}
+
+.card-organic {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(233, 221, 197, 0.75);
+  border-radius: 16px;
+  transition: box-shadow 200ms ease, border-color 200ms ease, transform 200ms ease;
+}
+.card-organic:hover {
+  border-color: rgba(107, 155, 101, 0.55);
+  box-shadow: 0 10px 30px -12px rgba(40, 89, 67, 0.12);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

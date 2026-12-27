@@ -1,0 +1,104 @@
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory, Reflector } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { NextFunction, Request, Response } from 'express';
+import * as http from 'http';
+import { AppModule } from './app.module';
+import { GlobalExceptionFilter } from './common/exception.filter';
+import { TransformResponseInterceptor } from './common/response.interceptor';
+
+function createAdminFrontendProxy(frontendBaseUrl: string) {
+  const target = new URL(frontendBaseUrl);
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    const urlPath = req.originalUrl || req.url;
+    // Let NestJS handle all /api/* routes directly on port 4000
+    if (urlPath.startsWith('/api')) {
+      return next();
+    }
+
+    // Proxy Admin UI (/admin*), /login*, Next.js assets (/_next*), and /images*
+    const shouldProxy =
+      urlPath === '/admin' ||
+      urlPath.startsWith('/admin/') ||
+      urlPath.startsWith('/admin?') ||
+      urlPath.startsWith('/login') ||
+      urlPath.startsWith('/_next') ||
+      urlPath.startsWith('/images') ||
+      urlPath === '/favicon.ico';
+
+    if (!shouldProxy) {
+      return next();
+    }
+
+    const proxyReq = http.request(
+      {
+        hostname: target.hostname,
+        port: Number(target.port) || 3000,
+        path: urlPath,
+        method: req.method,
+        headers: {
+          ...req.headers,
+          host: `${target.hostname}:${target.port || 3000}`,
+          'x-admin-gateway': '4000',
+        },
+      },
+      (proxyRes) => {
+        res.status(proxyRes.statusCode || 200);
+        for (const [k, v] of Object.entries(proxyRes.headers)) {
+          if (v !== undefined) res.setHeader(k, v);
+        }
+        proxyRes.pipe(res);
+      },
+    );
+
+    proxyReq.on('error', () => {
+      if (!res.headersSent) {
+        res.status(502).send('Admin UI upstream (Next.js) is not running on port 3000.');
+      }
+    });
+
+    req.pipe(proxyReq);
+  };
+}
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  // Proxy Admin UI & assets on port 4000 while keeping /api/* in NestJS
+  const frontendUrl = process.env.FRONTEND_URL || 'http://127.0.0.1:3000';
+  app.use(createAdminFrontendProxy(frontendUrl));
+
+  app.setGlobalPrefix('api');
+  app.enableCors({
+    origin: [
+      process.env.CORS_ORIGIN || 'http://localhost:3000',
+      'http://localhost:4000',
+    ],
+    credentials: true,
+  });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+    }),
+  );
+  app.useGlobalInterceptors(new TransformResponseInterceptor(app.get(Reflector)));
+  app.useGlobalFilters(new GlobalExceptionFilter());
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Aranya Organics — NestJS + MongoDB API')
+    .setDescription(
+      'Production-ready eCommerce & ERP API for Organic Products (Storefront, Checkout, Inventory, Orders, Sales, Suppliers, CRM, AI)',
+    )
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const doc = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, doc);
+
+  const port = process.env.PORT || 4000;
+  await app.listen(port);
+  console.log(`Aranya NestJS + MongoDB API & Admin Gateway running on http://localhost:${port}`);
+  console.log(`Swagger Docs available at http://localhost:${port}/api/docs`);
+}
+bootstrap();
