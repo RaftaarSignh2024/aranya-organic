@@ -89,16 +89,20 @@ async function bootstrap() {
   app.useGlobalInterceptors(new TransformResponseInterceptor(app.get(Reflector)));
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Aranya Organics — NestJS + MongoDB API')
-    .setDescription(
-      'Production-ready eCommerce & ERP API for Organic Products (Storefront, Checkout, Inventory, Orders, Sales, Suppliers, CRM, AI)',
-    )
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const doc = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, doc);
+  try {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Aranya Organics — NestJS + MongoDB API')
+      .setDescription(
+        'Production-ready eCommerce & ERP API for Organic Products (Storefront, Checkout, Inventory, Orders, Sales, Suppliers, CRM, AI)',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const doc = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, doc);
+  } catch (err) {
+    console.warn('Swagger setup skipped in serverless runtime:', err);
+  }
 
   const port = process.env.PORT || 4000;
   await app.listen(port);
