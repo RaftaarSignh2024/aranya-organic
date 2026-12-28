@@ -98,7 +98,13 @@ export function AdminShell({
 
   useEffect(() => {
     if (!authLoading && (!user || !["ADMIN", "MANAGER", "STAFF"].includes(user.role))) {
-      router.replace(`/login?next=${encodeURIComponent(pathname || "/admin")}`);
+      fetch("/api/auth/logout", { method: "POST", credentials: "include" })
+        .catch(() => {})
+        .finally(() => {
+          window.location.replace(
+            `/login?next=${encodeURIComponent(pathname || "/admin")}&reauth=1`
+          );
+        });
     }
   }, [user, authLoading, pathname, router]);
 

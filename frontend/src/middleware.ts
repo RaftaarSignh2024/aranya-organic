@@ -22,10 +22,12 @@ export async function middleware(req: NextRequest) {
     });
   }
 
-  // If already signed in, never show /login — redirect to /admin (port 4000) or /account
+  // If already signed in, never show /login — redirect to /admin or /account
+  // (unless reauth=1 is set because the session cookie failed backend verification)
   if (pathname === "/login") {
+    const isReauth = req.nextUrl.searchParams.get("reauth") === "1";
     const token = req.cookies.get("aranya_session")?.value;
-    if (token) {
+    if (token && !isReauth) {
       try {
         const { payload } = await jwtVerify(token, SECRET);
         const role = String(payload.role || "");
