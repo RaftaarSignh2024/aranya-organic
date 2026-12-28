@@ -7,12 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate",
-    "mongo:start": "powershell -NoProfile -Command \"New-Item -ItemType Directory -Force -Path 'backend/.mongodb-data' | Out-Null; & 'C:\\Program Files\\MongoDB\\Server\\8.2\\bin\\mongod.exe' --dbpath 'backend/.mongodb-data' --port 27017 --bind_ip 127.0.0.1\"",
-    "backend:dev": "npm --prefix backend run start:dev",
-    "backend:build": "npm --prefix backend run build",
-    "backend:seed": "npm --prefix backend run seed",
-    "build:all": "npm run build && npm --prefix backend run build"
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

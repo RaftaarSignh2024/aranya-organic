@@ -1,4 +1,12 @@
-backend
+frontend/.next
+frontend/node_modules
+frontend/prisma/dev.db
+frontend/prisma/dev.db-journal
+backend/node_modules
+backend/dist
+backend/.mongodb-data
+.next
+node_modules
 prisma/dev.db
 prisma/dev.db-journal
 *.log
