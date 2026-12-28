@@ -65,16 +65,20 @@ function createAdminFrontendProxy(frontendBaseUrl: string) {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Proxy Admin UI & assets on port 4000 while keeping /api/* in NestJS
-  const frontendUrl = process.env.FRONTEND_URL || 'http://127.0.0.1:3000';
-  app.use(createAdminFrontendProxy(frontendUrl));
+  // Proxy Admin UI & assets on port 4000 in local dev while keeping /api/* in NestJS
+  if (!process.env.VERCEL) {
+    const frontendUrl = process.env.FRONTEND_URL || 'http://127.0.0.1:3000';
+    app.use(createAdminFrontendProxy(frontendUrl));
+  }
 
   app.setGlobalPrefix('api');
   app.enableCors({
-    origin: [
-      process.env.CORS_ORIGIN || 'http://localhost:3000',
-      'http://localhost:4000',
-    ],
+    origin: process.env.VERCEL
+      ? true
+      : [
+          process.env.CORS_ORIGIN || 'http://localhost:3000',
+          'http://localhost:4000',
+        ],
     credentials: true,
   });
   app.useGlobalPipes(
