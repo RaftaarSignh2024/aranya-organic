@@ -14,6 +14,7 @@ async function getPolicy(): Promise<ReturnPolicyData> {
     try {
       const res = await fetch(`${apiBase}/api/storefront/return-policy`, {
         cache: "no-store",
+        signal: AbortSignal.timeout(4000),
       });
       if (res.ok) {
         const d = unwrapApi<{ policy?: ReturnPolicyData }>(await res.json());

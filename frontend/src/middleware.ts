@@ -8,13 +8,14 @@ const SECRET = new TextEncoder().encode(
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = req.headers.get("host") || "";
-  const isPort4000 =
-    host.endsWith(":4000") || req.headers.get("x-admin-gateway") === "4000";
+  const isLocalStorefront =
+    host.startsWith("localhost:3000") || host.startsWith("127.0.0.1:3000");
+  const isAdminAllowed = !isLocalStorefront || req.headers.get("x-admin-gateway") === "4000";
 
-  // Block Admin UI and Admin APIs on any port other than 4000
+  // In local dev, block Admin UI and Admin APIs on port 3000 (use port 4000)
   if (
     (pathname.startsWith("/admin") || pathname.startsWith("/api/admin")) &&
-    !isPort4000
+    !isAdminAllowed
   ) {
     return new NextResponse("Not Found — Admin is only accessible on port 4000", {
       status: 404,
@@ -30,11 +31,11 @@ export async function middleware(req: NextRequest) {
         const role = String(payload.role || "");
         const nextParam = req.nextUrl.searchParams.get("next");
         if (nextParam && nextParam.startsWith("/")) {
-          if (!nextParam.startsWith("/admin") || isPort4000) {
+          if (!nextParam.startsWith("/admin") || isAdminAllowed) {
             return NextResponse.redirect(new URL(nextParam, req.url));
           }
         }
-        if (isPort4000 && ["ADMIN", "MANAGER", "STAFF"].includes(role)) {
+        if (isAdminAllowed && ["ADMIN", "MANAGER", "STAFF"].includes(role)) {
           return NextResponse.redirect(new URL("/admin", req.url));
         }
         return NextResponse.redirect(new URL("/account", req.url));
