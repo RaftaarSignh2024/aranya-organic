@@ -27,7 +27,7 @@ function LoginForm() {
       } else if (
         ["ADMIN", "MANAGER", "STAFF"].includes(user.role) &&
         typeof window !== "undefined" &&
-        window.location.port === "4000"
+        window.location.port !== "3000"
       ) {
         router.replace("/admin");
       } else {
@@ -69,9 +69,9 @@ function LoginForm() {
         if (nextUrl && nextUrl.startsWith("/")) {
           router.push(nextUrl);
         } else if (["ADMIN", "MANAGER", "STAFF"].includes(data.user.role)) {
-          const is4000 =
-            typeof window !== "undefined" && window.location.port === "4000";
-          if (is4000) {
+          const isLocalStorefront =
+            typeof window !== "undefined" && window.location.port === "3000";
+          if (!isLocalStorefront) {
             router.push("/admin");
           } else {
             window.location.href = `${process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:4000"}/admin`;
