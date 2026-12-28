@@ -24,17 +24,64 @@ interface HomeCategory {
   imageUrl?: string | null;
 }
 
+interface HomeBlog {
+  id: string;
+  category: string;
+  title: string;
+  excerpt: string;
+}
+
+const DEFAULT_BLOGS: HomeBlog[] = [
+  {
+    id: "blog-1",
+    category: "Ayurveda & Ghee",
+    title: "Why Bilona-Churned A2 Ghee Retains More Butyrate",
+    excerpt:
+      "Slow-culturing whole A2 milk into curd before wooden-churning preserves fat-soluble vitamins and gut-nourishing short-chain fatty acids.",
+  },
+  {
+    id: "blog-2",
+    category: "Raw Honey",
+    title: "How to Identify Unheated Multiflora Forest Honey",
+    excerpt:
+      "Raw, unfiltered honey retains natural pollen, diastase enzymes, and gentle floral aromatics lost during industrial pasteurization.",
+  },
+  {
+    id: "blog-3",
+    category: "Himalayan Tea",
+    title: "First Flush vs. Whole-Leaf Green Tea: Brewing Temperatures",
+    excerpt:
+      "Steeping delicate single-estate Himalayan leaves at 80–85°C unlocks sweet vegetal notes without bitterness.",
+  },
+];
+
 export const dynamic = "force-dynamic";
 
+async function getSafeBlogs(): Promise<HomeBlog[]> {
+  if (!process.env.DATABASE_URL) return DEFAULT_BLOGS;
+  try {
+    const blogs = await prisma.blogPost.findMany({
+      where: { isPublished: true },
+      take: 3,
+      orderBy: { publishedAt: "desc" },
+    });
+    return blogs.length ? blogs : DEFAULT_BLOGS;
+  } catch {
+    return DEFAULT_BLOGS;
+  }
+}
+
 async function getHomeData() {
-  const nestUrl = process.env.NEST_BACKEND_URL;
-  if (nestUrl) {
+  const apiBase =
+    process.env.NEST_BACKEND_URL?.replace(/\/$/, "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+
+  if (apiBase) {
     try {
-      const base = nestUrl.replace(/\/$/, "");
       const [catRes, prodRes, secRes] = await Promise.all([
-        fetch(`${base}/api/categories`, { cache: "no-store" }),
-        fetch(`${base}/api/products?limit=24`, { cache: "no-store" }),
-        fetch(`${base}/api/storefront/sections`, { cache: "no-store" }),
+        fetch(`${apiBase}/api/categories`, { cache: "no-store" }),
+        fetch(`${apiBase}/api/products?limit=24`, { cache: "no-store" }),
+        fetch(`${apiBase}/api/storefront/sections`, { cache: "no-store" }),
       ]);
       if (catRes.ok && prodRes.ok) {
         const catJson = await catRes.json();
@@ -43,11 +90,7 @@ async function getHomeData() {
         const catData = unwrapApi<{ categories?: HomeCategory[] }>(catJson);
         const prodData = unwrapApi<{ products?: ProductCardData[] }>(prodJson);
         const secData = unwrapApi<{ sections?: SectionConfig[] }>(secJson);
-        const blogs = await prisma.blogPost.findMany({
-          where: { isPublished: true },
-          take: 3,
-          orderBy: { publishedAt: "desc" },
-        });
+        const blogs = await getSafeBlogs();
         return {
           categories: (catData.categories || []) as HomeCategory[],
           products: (prodData.products || []) as ProductCardData[],
@@ -56,40 +99,58 @@ async function getHomeData() {
         };
       }
     } catch {
-      // Fallback to Prisma if NestJS is unreachable
+      // Fallback to Prisma if backend API is unreachable
     }
   }
 
-  const [categories, products, blogs, secSetting] = await Promise.all([
-    prisma.category.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: "asc" },
-    }),
-    prisma.product.findMany({
-      where: { status: "PUBLISHED" },
-      include: {
-        category: true,
-        images: { orderBy: { sortOrder: "asc" } },
-        variants: { where: { isActive: true }, orderBy: { weightGrams: "asc" } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.blogPost.findMany({
-      where: { isPublished: true },
-      take: 3,
-      orderBy: { publishedAt: "desc" },
-    }),
-    prisma.storeSetting.findUnique({ where: { key: "homepage_sections" } }),
-  ]);
-  let sections = DEFAULT_HOMEPAGE_SECTIONS;
-  if (secSetting?.value) {
-    try {
-      sections = JSON.parse(secSetting.value);
-    } catch {
-      // ignore
-    }
+  if (!process.env.DATABASE_URL) {
+    return {
+      categories: [] as HomeCategory[],
+      products: [] as ProductCardData[],
+      sections: DEFAULT_HOMEPAGE_SECTIONS,
+      blogs: DEFAULT_BLOGS,
+    };
   }
-  return { categories, products, sections, blogs };
+
+  try {
+    const [categories, products, blogs, secSetting] = await Promise.all([
+      prisma.category.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.product.findMany({
+        where: { status: "PUBLISHED" },
+        include: {
+          category: true,
+          images: { orderBy: { sortOrder: "asc" } },
+          variants: { where: { isActive: true }, orderBy: { weightGrams: "asc" } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.blogPost.findMany({
+        where: { isPublished: true },
+        take: 3,
+        orderBy: { publishedAt: "desc" },
+      }),
+      prisma.storeSetting.findUnique({ where: { key: "homepage_sections" } }),
+    ]);
+    let sections = DEFAULT_HOMEPAGE_SECTIONS;
+    if (secSetting?.value) {
+      try {
+        sections = JSON.parse(secSetting.value);
+      } catch {
+        // ignore
+      }
+    }
+    return { categories, products, sections, blogs: blogs.length ? blogs : DEFAULT_BLOGS };
+  } catch {
+    return {
+      categories: [] as HomeCategory[],
+      products: [] as ProductCardData[],
+      sections: DEFAULT_HOMEPAGE_SECTIONS,
+      blogs: DEFAULT_BLOGS,
+    };
+  }
 }
 
 export default async function HomePage() {

@@ -8,10 +8,12 @@ import { DEFAULT_RETURN_POLICY, type ReturnPolicyData } from "@/lib/policy";
 export const dynamic = "force-dynamic";
 
 async function getPolicy(): Promise<ReturnPolicyData> {
-  const nestUrl = process.env.NEST_BACKEND_URL;
-  if (nestUrl) {
+  const apiBase =
+    process.env.NEST_BACKEND_URL?.replace(/\/$/, "") ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+  if (apiBase) {
     try {
-      const res = await fetch(`${nestUrl.replace(/\/$/, "")}/api/storefront/return-policy`, {
+      const res = await fetch(`${apiBase}/api/storefront/return-policy`, {
         cache: "no-store",
       });
       if (res.ok) {
@@ -23,12 +25,14 @@ async function getPolicy(): Promise<ReturnPolicyData> {
     }
   }
 
-  const setting = await prisma.storeSetting.findUnique({
-    where: { key: "return_policy" },
-  });
-  if (setting?.value) {
+  if (process.env.DATABASE_URL) {
     try {
-      return JSON.parse(setting.value) as ReturnPolicyData;
+      const setting = await prisma.storeSetting.findUnique({
+        where: { key: "return_policy" },
+      });
+      if (setting?.value) {
+        return JSON.parse(setting.value) as ReturnPolicyData;
+      }
     } catch {
       // fallback
     }
