@@ -10,7 +10,6 @@ import {
   Star,
   Truck,
 } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { unwrapApi } from "@/lib/api";
 import { DEFAULT_HOMEPAGE_SECTIONS, type SectionConfig } from "@/lib/sections";
 import { StoreShell } from "@/components/store/StoreShell";
@@ -57,20 +56,6 @@ const DEFAULT_BLOGS: HomeBlog[] = [
 
 export const dynamic = "force-dynamic";
 
-async function getSafeBlogs(): Promise<HomeBlog[]> {
-  if (!process.env.DATABASE_URL) return DEFAULT_BLOGS;
-  try {
-    const blogs = await prisma.blogPost.findMany({
-      where: { isPublished: true },
-      take: 3,
-      orderBy: { publishedAt: "desc" },
-    });
-    return blogs.length ? blogs : DEFAULT_BLOGS;
-  } catch {
-    return DEFAULT_BLOGS;
-  }
-}
-
 async function getHomeData() {
   const apiBase =
     process.env.NEST_BACKEND_URL?.replace(/\/$/, "") ||
@@ -90,67 +75,24 @@ async function getHomeData() {
         const catData = unwrapApi<{ categories?: HomeCategory[] }>(catJson);
         const prodData = unwrapApi<{ products?: ProductCardData[] }>(prodJson);
         const secData = unwrapApi<{ sections?: SectionConfig[] }>(secJson);
-        const blogs = await getSafeBlogs();
         return {
           categories: (catData.categories || []) as HomeCategory[],
           products: (prodData.products || []) as ProductCardData[],
           sections: (secData.sections || DEFAULT_HOMEPAGE_SECTIONS) as SectionConfig[],
-          blogs,
+          blogs: DEFAULT_BLOGS,
         };
       }
     } catch {
-      // Fallback to Prisma if backend API is unreachable
+      // Fallback to empty catalog if backend API is unreachable
     }
   }
 
-  if (!process.env.DATABASE_URL) {
-    return {
-      categories: [] as HomeCategory[],
-      products: [] as ProductCardData[],
-      sections: DEFAULT_HOMEPAGE_SECTIONS,
-      blogs: DEFAULT_BLOGS,
-    };
-  }
-
-  try {
-    const [categories, products, blogs, secSetting] = await Promise.all([
-      prisma.category.findMany({
-        where: { isActive: true },
-        orderBy: { sortOrder: "asc" },
-      }),
-      prisma.product.findMany({
-        where: { status: "PUBLISHED" },
-        include: {
-          category: true,
-          images: { orderBy: { sortOrder: "asc" } },
-          variants: { where: { isActive: true }, orderBy: { weightGrams: "asc" } },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.blogPost.findMany({
-        where: { isPublished: true },
-        take: 3,
-        orderBy: { publishedAt: "desc" },
-      }),
-      prisma.storeSetting.findUnique({ where: { key: "homepage_sections" } }),
-    ]);
-    let sections = DEFAULT_HOMEPAGE_SECTIONS;
-    if (secSetting?.value) {
-      try {
-        sections = JSON.parse(secSetting.value);
-      } catch {
-        // ignore
-      }
-    }
-    return { categories, products, sections, blogs: blogs.length ? blogs : DEFAULT_BLOGS };
-  } catch {
-    return {
-      categories: [] as HomeCategory[],
-      products: [] as ProductCardData[],
-      sections: DEFAULT_HOMEPAGE_SECTIONS,
-      blogs: DEFAULT_BLOGS,
-    };
-  }
+  return {
+    categories: [] as HomeCategory[],
+    products: [] as ProductCardData[],
+    sections: DEFAULT_HOMEPAGE_SECTIONS,
+    blogs: DEFAULT_BLOGS,
+  };
 }
 
 export default async function HomePage() {

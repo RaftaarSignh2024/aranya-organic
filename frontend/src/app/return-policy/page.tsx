@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, RotateCcw, ShieldCheck } from "lucide-react";
 import { StoreShell } from "@/components/store/StoreShell";
-import { prisma } from "@/lib/prisma";
 import { unwrapApi } from "@/lib/api";
 import { DEFAULT_RETURN_POLICY, type ReturnPolicyData } from "@/lib/policy";
 
@@ -25,18 +24,6 @@ async function getPolicy(): Promise<ReturnPolicyData> {
     }
   }
 
-  if (process.env.DATABASE_URL) {
-    try {
-      const setting = await prisma.storeSetting.findUnique({
-        where: { key: "return_policy" },
-      });
-      if (setting?.value) {
-        return JSON.parse(setting.value) as ReturnPolicyData;
-      }
-    } catch {
-      // fallback
-    }
-  }
   return DEFAULT_RETURN_POLICY;
 }
 
