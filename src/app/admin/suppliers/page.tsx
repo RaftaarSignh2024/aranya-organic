@@ -5,7 +5,7 @@ import { CheckCircle, Plus, Search, Truck } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
-import { apiJson, unwrapApi } from "@/lib/api";
+import { apiJson } from "@/lib/api";
 
 interface Supplier {
   id: string;
@@ -48,15 +48,21 @@ export default function AdminSuppliersPage() {
   const [poForm, setPoForm] = useState({ supplierId: "", variantId: "", quantityOrdered: 30, unitCost: 300, notes: "" });
 
   const load = () => {
-    apiJson<any>("/api/admin/suppliers").then(({ ok, data }) => {
+    apiJson<{
+      suppliers?: Supplier[];
+      purchaseOrders?: PO[];
+      variants?: { id: string; name: string; sku: string; costPrice: number; product: { name: string } }[];
+    }>("/api/admin/suppliers").then(({ ok, data }) => {
       if (!ok) return;
       setSuppliers(data.suppliers || []);
       setPos(data.purchaseOrders || []);
       setVariants(data.variants || []);
-      if (data.suppliers?.[0] && !poForm.supplierId)
-        setPoForm((f) => ({ ...f, supplierId: data.suppliers[0].id }));
-      if (data.variants?.[0] && !poForm.variantId)
-        setPoForm((f) => ({ ...f, variantId: data.variants[0].id }));
+      const firstSup = data.suppliers?.[0];
+      const firstVar = data.variants?.[0];
+      if (firstSup && !poForm.supplierId)
+        setPoForm((f) => ({ ...f, supplierId: firstSup.id }));
+      if (firstVar && !poForm.variantId)
+        setPoForm((f) => ({ ...f, variantId: firstVar.id }));
     });
   };
 

@@ -29,7 +29,7 @@ export function setStoredToken(token: string | null) {
   }
 }
 
-export function unwrapApi<T = Record<string, any>>(json: unknown): T {
+export function unwrapApi<T = Record<string, unknown>>(json: unknown): T {
   if (
     json &&
     typeof json === "object" &&
@@ -48,7 +48,7 @@ export function getApiError(json: unknown, fallback = "Something went wrong"): s
   return obj.message || obj.error || fallback;
 }
 
-export async function apiJson<T = Record<string, any>>(
+export async function apiJson<T = Record<string, unknown>>(
   input: RequestInfo | URL,
   init?: RequestInit
 ): Promise<{ ok: boolean; status: number; message: string; data: T }> {

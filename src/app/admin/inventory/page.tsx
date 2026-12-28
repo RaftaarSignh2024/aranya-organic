@@ -74,7 +74,12 @@ export default function AdminInventoryPage() {
     fetch("/api/admin/inventory", { credentials: "include" })
       .then((r) => r.json())
       .then((raw) => {
-        const d = unwrapApi<any>(raw);
+        const d = unwrapApi<{
+          variants?: VariantStock[];
+          movements?: MovementRow[];
+          batches?: BatchRow[];
+          summary?: typeof summary;
+        }>(raw);
         const list: VariantStock[] = d.variants || [];
         setVariants(list);
         setMovements(d.movements || []);

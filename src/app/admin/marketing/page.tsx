@@ -24,7 +24,11 @@ export default function AdminMarketingAiPage() {
     fetch("/api/admin/marketing")
       .then((r) => r.json())
       .then((raw) => {
-        const d = unwrapApi<any>(raw);
+        const d = unwrapApi<{
+          coupons?: typeof coupons;
+          pincodes?: typeof pincodes;
+          subscribers?: number;
+        }>(raw);
         setCoupons(d.coupons || []);
         setPincodes(d.pincodes || []);
         setSubscribers(d.subscribers || 0);

@@ -59,7 +59,17 @@ export default function CheckoutPage() {
       fetch("/api/account/addresses")
         .then((r) => (r.ok ? r.json() : { addresses: [] }))
         .then((raw) => {
-          const d = unwrapApi<{ addresses?: any[] }>(raw);
+          const d = unwrapApi<{
+            addresses?: {
+              fullName: string;
+              phone: string;
+              line1: string;
+              line2?: string;
+              city: string;
+              state: string;
+              pincode: string;
+            }[];
+          }>(raw);
           const def = d.addresses?.[0];
           if (def) {
             setShippingName(def.fullName);

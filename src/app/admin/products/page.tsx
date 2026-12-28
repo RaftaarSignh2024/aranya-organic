@@ -98,7 +98,10 @@ export default function AdminProductsPage() {
     fetch("/api/admin/categories", { credentials: "include" })
       .then((r) => r.json())
       .then((raw) => {
-        const d = unwrapApi<{ categories?: any[]; brands?: any[] }>(raw);
+        const d = unwrapApi<{
+          categories?: { id: string; name: string; slug: string }[];
+          brands?: { id: string; name: string }[];
+        }>(raw);
         setCategories(d.categories || []);
         setBrands(d.brands || []);
       });
