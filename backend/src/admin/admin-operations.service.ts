@@ -549,4 +549,381 @@ export class AdminOperationsService {
       reply: `Live MongoDB Snapshot: Revenue ₹${revenue.toFixed(2)} across ${orders.length} orders, ${customers} customers, and ${lowStock.length} SKUs needing replenishment.`,
     };
   }
+
+  private defaultGstConfig() {
+    return {
+      legalName: 'Aranya Organics Pvt. Ltd.',
+      gstin: '27AABCA1234F1Z5',
+      originState: 'Maharashtra',
+      invoicePrefix: 'ARN-INV',
+      priceInclusive: true,
+      shippingSacCode: '996812',
+      shippingGstRate: 18,
+    };
+  }
+
+  async getGstReport(
+    from?: string,
+    to?: string,
+    slab?: string,
+    state?: string,
+  ) {
+    const [settingDoc, products] = await Promise.all([
+      this.settingModel.findOne({ key: 'gst_config' }).lean(),
+      this.productModel
+        .find({ status: { $ne: 'ARCHIVED' } })
+        .populate('categoryId', 'name')
+        .sort({ name: 1 })
+        .lean(),
+    ]);
+
+    let config = this.defaultGstConfig();
+    if (settingDoc?.value) {
+      try {
+        config = { ...config, ...JSON.parse(settingDoc.value) };
+      } catch {
+        // fallback to default
+      }
+    }
+
+    const orderQuery: Record<string, unknown> = {
+      status: { $nin: ['CANCELLED', 'REFUNDED'] },
+    };
+    if (from || to) {
+      const createdAt: Record<string, Date> = {};
+      if (from) createdAt.$gte = new Date(from);
+      if (to) {
+        const end = new Date(to);
+        end.setHours(23, 59, 59, 999);
+        createdAt.$lte = end;
+      }
+      orderQuery.createdAt = createdAt;
+    }
+    if (state) {
+      orderQuery.shippingState = new RegExp(`^${state}$`, 'i');
+    }
+
+    const orders = await this.orderModel
+      .find(orderQuery)
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const productMeta = new Map<
+      string,
+      { hsnCode: string; gstRate: number; name: string }
+    >();
+    for (const p of products) {
+      productMeta.set(String(p._id), {
+        hsnCode: p.hsnCode || '0901',
+        gstRate: Number(p.gstRate ?? 5),
+        name: p.name,
+      });
+    }
+
+    const originNorm = (config.originState || 'Maharashtra')
+      .trim()
+      .toLowerCase();
+    const slabFilter =
+      slab !== undefined && slab !== '' ? Number(slab) : null;
+
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+
+    let orderCount = 0;
+    let taxableValue = 0;
+    let totalGst = 0;
+    let cgstTotal = 0;
+    let sgstTotal = 0;
+    let igstTotal = 0;
+    let grossInvoiceValue = 0;
+    let zeroRatedValue = 0;
+
+    const hsnMap = new Map<
+      string,
+      {
+        hsnCode: string;
+        gstRate: number;
+        description: string;
+        qty: number;
+        taxableValue: number;
+        cgst: number;
+        sgst: number;
+        igst: number;
+        totalTax: number;
+      }
+    >();
+
+    const slabMap = new Map<
+      number,
+      {
+        gstRate: number;
+        itemsCount: number;
+        taxableValue: number;
+        cgst: number;
+        sgst: number;
+        igst: number;
+        totalTax: number;
+      }
+    >();
+
+    const stateMap = new Map<
+      string,
+      {
+        state: string;
+        supplyType: 'Intra-State' | 'Inter-State';
+        ordersCount: number;
+        taxableValue: number;
+        cgst: number;
+        sgst: number;
+        igst: number;
+        totalTax: number;
+      }
+    >();
+
+    const invoices: {
+      id: string;
+      orderNumber: string;
+      createdAt: Date;
+      customerName: string;
+      shippingState: string;
+      supplyType: 'Intra-State' | 'Inter-State';
+      taxableValue: number;
+      cgst: number;
+      sgst: number;
+      igst: number;
+      totalGst: number;
+      totalAmount: number;
+      paymentStatus: string;
+      status: string;
+    }[] = [];
+
+    for (const o of orders) {
+      const shipState = (o.shippingState || config.originState || 'Unknown').trim();
+      const isIntra = shipState.toLowerCase() === originNorm;
+      const supplyType: 'Intra-State' | 'Inter-State' = isIntra
+        ? 'Intra-State'
+        : 'Inter-State';
+
+      let orderTaxable = 0;
+      let orderGst = 0;
+      let matchedSlab = false;
+
+      for (const item of o.items || []) {
+        const meta = productMeta.get(String(item.productId));
+        const rate = Number(item.gstRate ?? meta?.gstRate ?? 5);
+        if (slabFilter !== null && rate !== slabFilter) continue;
+        matchedSlab = true;
+
+        const hsnCode = meta?.hsnCode || '0901';
+        const lineTotal = Number(item.totalPrice || 0);
+        const lineGst = Number(item.gstAmount || 0);
+        const lineTaxable = Math.max(0, lineTotal - lineGst);
+        const lineCgst = isIntra ? lineGst / 2 : 0;
+        const lineSgst = isIntra ? lineGst / 2 : 0;
+        const lineIgst = isIntra ? 0 : lineGst;
+
+        orderTaxable += lineTaxable;
+        orderGst += lineGst;
+        if (rate === 0) zeroRatedValue += lineTaxable;
+
+        const hsnKey = `${hsnCode}__${rate}`;
+        const existingHsn = hsnMap.get(hsnKey) || {
+          hsnCode,
+          gstRate: rate,
+          description: meta?.name || item.productName,
+          qty: 0,
+          taxableValue: 0,
+          cgst: 0,
+          sgst: 0,
+          igst: 0,
+          totalTax: 0,
+        };
+        existingHsn.qty += Number(item.quantity || 0);
+        existingHsn.taxableValue += lineTaxable;
+        existingHsn.cgst += lineCgst;
+        existingHsn.sgst += lineSgst;
+        existingHsn.igst += lineIgst;
+        existingHsn.totalTax += lineGst;
+        hsnMap.set(hsnKey, existingHsn);
+
+        const existingSlab = slabMap.get(rate) || {
+          gstRate: rate,
+          itemsCount: 0,
+          taxableValue: 0,
+          cgst: 0,
+          sgst: 0,
+          igst: 0,
+          totalTax: 0,
+        };
+        existingSlab.itemsCount += Number(item.quantity || 0);
+        existingSlab.taxableValue += lineTaxable;
+        existingSlab.cgst += lineCgst;
+        existingSlab.sgst += lineSgst;
+        existingSlab.igst += lineIgst;
+        existingSlab.totalTax += lineGst;
+        slabMap.set(rate, existingSlab);
+      }
+
+      if (slabFilter !== null && !matchedSlab) continue;
+
+      orderCount += 1;
+      const ordCgst = isIntra ? orderGst / 2 : 0;
+      const ordSgst = isIntra ? orderGst / 2 : 0;
+      const ordIgst = isIntra ? 0 : orderGst;
+
+      taxableValue += orderTaxable;
+      totalGst += orderGst;
+      cgstTotal += ordCgst;
+      sgstTotal += ordSgst;
+      igstTotal += ordIgst;
+      grossInvoiceValue += Number(o.totalAmount || 0);
+
+      const stEntry = stateMap.get(shipState) || {
+        state: shipState,
+        supplyType,
+        ordersCount: 0,
+        taxableValue: 0,
+        cgst: 0,
+        sgst: 0,
+        igst: 0,
+        totalTax: 0,
+      };
+      stEntry.ordersCount += 1;
+      stEntry.taxableValue += orderTaxable;
+      stEntry.cgst += ordCgst;
+      stEntry.sgst += ordSgst;
+      stEntry.igst += ordIgst;
+      stEntry.totalTax += orderGst;
+      stateMap.set(shipState, stEntry);
+
+      invoices.push({
+        id: String(o._id),
+        orderNumber: o.orderNumber,
+        createdAt: (o as unknown as { createdAt: Date }).createdAt,
+        customerName: o.shippingName,
+        shippingState: shipState,
+        supplyType,
+        taxableValue: round2(orderTaxable),
+        cgst: round2(ordCgst),
+        sgst: round2(ordSgst),
+        igst: round2(ordIgst),
+        totalGst: round2(orderGst),
+        totalAmount: round2(Number(o.totalAmount || 0)),
+        paymentStatus: o.paymentStatus,
+        status: o.status,
+      });
+    }
+
+    return {
+      config,
+      summary: {
+        orderCount,
+        taxableValue: round2(taxableValue),
+        totalGst: round2(totalGst),
+        cgst: round2(cgstTotal),
+        sgst: round2(sgstTotal),
+        igst: round2(igstTotal),
+        grossInvoiceValue: round2(grossInvoiceValue),
+        zeroRatedValue: round2(zeroRatedValue),
+      },
+      hsnSummary: Array.from(hsnMap.values())
+        .map((r) => ({
+          ...r,
+          taxableValue: round2(r.taxableValue),
+          cgst: round2(r.cgst),
+          sgst: round2(r.sgst),
+          igst: round2(r.igst),
+          totalTax: round2(r.totalTax),
+        }))
+        .sort((a, b) => b.taxableValue - a.taxableValue),
+      slabSummary: Array.from(slabMap.values())
+        .map((r) => ({
+          ...r,
+          taxableValue: round2(r.taxableValue),
+          cgst: round2(r.cgst),
+          sgst: round2(r.sgst),
+          igst: round2(r.igst),
+          totalTax: round2(r.totalTax),
+        }))
+        .sort((a, b) => a.gstRate - b.gstRate),
+      stateSummary: Array.from(stateMap.values())
+        .map((r) => ({
+          ...r,
+          taxableValue: round2(r.taxableValue),
+          cgst: round2(r.cgst),
+          sgst: round2(r.sgst),
+          igst: round2(r.igst),
+          totalTax: round2(r.totalTax),
+        }))
+        .sort((a, b) => b.taxableValue - a.taxableValue),
+      invoices: invoices.slice(0, 100),
+      products: products.map((p) => ({
+        id: String(p._id),
+        name: p.name,
+        categoryName:
+          (p.categoryId as unknown as { name?: string })?.name || 'General',
+        gstRate: Number(p.gstRate ?? 5),
+        hsnCode: p.hsnCode || '0901',
+        status: p.status,
+      })),
+    };
+  }
+
+  async saveGstConfig(config: Record<string, unknown>, adminId?: string) {
+    const merged = { ...this.defaultGstConfig(), ...config };
+    await this.settingModel.findOneAndUpdate(
+      { key: 'gst_config' },
+      { key: 'gst_config', value: JSON.stringify(merged) },
+      { upsert: true, returnDocument: 'after' },
+    );
+    await this.logModel.create({
+      userId: adminId ? new Types.ObjectId(adminId) : undefined,
+      action: 'UPDATE_GST_CONFIG',
+      entityType: 'StoreSetting',
+      entityId: 'gst_config',
+      details: `Updated GSTIN=${merged.gstin}, originState=${merged.originState}`,
+    });
+    return { config: merged };
+  }
+
+  async updateProductGst(
+    productId: string,
+    body: { gstRate?: number; hsnCode?: string },
+    adminId?: string,
+  ) {
+    if (!Types.ObjectId.isValid(productId)) {
+      throw new BadRequestException('Invalid product ID');
+    }
+    const update: Record<string, unknown> = {};
+    if (body.gstRate !== undefined) {
+      const rate = Number(body.gstRate);
+      if (Number.isNaN(rate) || rate < 0 || rate > 28) {
+        throw new BadRequestException('GST rate must be between 0 and 28');
+      }
+      update.gstRate = rate;
+    }
+    if (body.hsnCode !== undefined) {
+      update.hsnCode = String(body.hsnCode).trim();
+    }
+    const updated = await this.productModel
+      .findByIdAndUpdate(productId, update, { returnDocument: 'after' })
+      .lean();
+    if (!updated) {
+      throw new NotFoundException('Product not found');
+    }
+    await this.logModel.create({
+      userId: adminId ? new Types.ObjectId(adminId) : undefined,
+      action: 'UPDATE_PRODUCT_GST',
+      entityType: 'Product',
+      entityId: productId,
+      details: `Updated HSN=${updated.hsnCode}, GST=${updated.gstRate}% for ${updated.name}`,
+    });
+    return {
+      product: {
+        id: String(updated._id),
+        name: updated.name,
+        gstRate: updated.gstRate,
+        hsnCode: updated.hsnCode,
+      },
+    };
+  }
 }

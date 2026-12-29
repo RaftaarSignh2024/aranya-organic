@@ -13,6 +13,7 @@ import {
   LogOut,
   Megaphone,
   PackageCheck,
+  Receipt,
   ShoppingCart,
   Truck,
   Users,
@@ -37,6 +38,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/orders", label: "Orders & Fulfillment", icon: ShoppingCart },
       { href: "/admin/sales", label: "Sales & GST Reports", icon: BarChart3 },
+      { href: "/admin/gst", label: "Tax & GST", icon: Receipt },
       { href: "/admin/customers", label: "Customers (CRM)", icon: Users },
     ],
   },

@@ -266,4 +266,34 @@ export class AdminController {
   askAi(@Body() body: { prompt: string }) {
     return this.ops.askAi(body.prompt);
   }
+
+  @Get('gst')
+  @ResponseMessage('Tax & GST report loaded.')
+  getGstReport(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('slab') slab?: string,
+    @Query('state') state?: string,
+  ) {
+    return this.ops.getGstReport(from, to, slab, state);
+  }
+
+  @Post('gst/config')
+  @ResponseMessage('GST configuration saved successfully.')
+  saveGstConfig(
+    @Body() body: Record<string, unknown>,
+    @Req() req: { user?: { userId?: string } },
+  ) {
+    return this.ops.saveGstConfig(body, req.user?.userId);
+  }
+
+  @Patch('gst/products/:id')
+  @ResponseMessage('Product HSN & GST rate updated.')
+  updateProductGst(
+    @Param('id') id: string,
+    @Body() body: { gstRate?: number; hsnCode?: string },
+    @Req() req: { user?: { userId?: string } },
+  ) {
+    return this.ops.updateProductGst(id, body, req.user?.userId);
+  }
 }
