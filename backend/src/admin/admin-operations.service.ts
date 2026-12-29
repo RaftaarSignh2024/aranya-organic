@@ -26,7 +26,12 @@ import {
   StoreSetting,
   StoreSettingDocument,
 } from '../schemas/marketing.schema';
-import { Order, OrderDocument } from '../schemas/order.schema';
+import {
+  Order,
+  OrderDocument,
+  ReturnRequest,
+  ReturnRequestDocument,
+} from '../schemas/order.schema';
 import { normalizeOrder } from '../common/normalize';
 import {
   PurchaseOrder,
@@ -45,6 +50,8 @@ export class AdminOperationsService {
     @InjectModel(InventoryMovement.name)
     private movementModel: Model<InventoryMovementDocument>,
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
+    @InjectModel(ReturnRequest.name)
+    private returnModel: Model<ReturnRequestDocument>,
     @InjectModel(Supplier.name) private supplierModel: Model<SupplierDocument>,
     @InjectModel(PurchaseOrder.name)
     private poModel: Model<PurchaseOrderDocument>,
@@ -535,6 +542,19 @@ export class AdminOperationsService {
       .filter((v) => v.stock <= v.minStockLevel);
 
     const q = (prompt || '').toLowerCase();
+    if (q.includes('seo') || q.includes('description') || q.includes('copy')) {
+      return {
+        source: 'aranya-mongo-ai',
+        reply: `SEO Product Copy Template:\nTitle: Certified Organic ${products[0]?.name || 'Aranya Harvest'} — Pure, Lab-Tested & Farm-Direct\nMeta: Shop small-batch, chemical-free organic essentials sourced directly from regenerative Indian farms. Lab-tested purity with fast pan-India delivery.`,
+      };
+    }
+    if (q.includes('gst') || q.includes('tax')) {
+      const gstTotal = orders.reduce((s, o) => s + (o.gstAmount || 0), 0);
+      return {
+        source: 'aranya-mongo-ai',
+        reply: `GST Snapshot: Total GST collected across ${orders.length} active orders is ₹${gstTotal.toFixed(2)}. Visit Tax & GST (/admin/gst) for GSTR-1 HSN summaries and state-wise CGST/SGST/IGST splits.`,
+      };
+    }
     if (q.includes('stock') || q.includes('reorder')) {
       return {
         source: 'aranya-mongo-ai',
@@ -547,6 +567,185 @@ export class AdminOperationsService {
     return {
       source: 'aranya-mongo-ai',
       reply: `Live MongoDB Snapshot: Revenue ₹${revenue.toFixed(2)} across ${orders.length} orders, ${customers} customers, and ${lowStock.length} SKUs needing replenishment.`,
+    };
+  }
+
+  async deleteCoupon(id: string) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid coupon ID');
+    }
+    await this.couponModel.findByIdAndDelete(id);
+    return { ok: true };
+  }
+
+  async createPincode(body: {
+    pincode: string;
+    city: string;
+    state: string;
+    deliveryDays?: number;
+    shippingCharge?: number;
+  }) {
+    const pincode = String(body.pincode || '').trim();
+    if (!/^\d{6}$/.test(pincode)) {
+      throw new BadRequestException('PIN code must be 6 digits');
+    }
+    const created = await this.pincodeModel.findOneAndUpdate(
+      { pincode },
+      {
+        pincode,
+        city: String(body.city || '').trim(),
+        state: String(body.state || '').trim(),
+        deliveryDays: Number(body.deliveryDays || 3),
+        shippingCharge: Number(body.shippingCharge || 0),
+        isServiceable: true,
+      },
+      { upsert: true, returnDocument: 'after' },
+    );
+    return { pincode: { ...created.toObject(), id: String(created._id) } };
+  }
+
+  async deletePincode(id: string) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid pincode ID');
+    }
+    await this.pincodeModel.findByIdAndDelete(id);
+    return { ok: true };
+  }
+
+  async getReturnRequests(status?: string) {
+    const query: Record<string, unknown> = {};
+    if (status) query.status = status;
+    const rows = await this.returnModel
+      .find(query)
+      .populate('orderId', 'orderNumber totalAmount shippingName shippingPhone status paymentStatus')
+      .populate('userId', 'name email')
+      .sort({ createdAt: -1 })
+      .lean();
+    return {
+      returns: rows.map((r) => {
+        const ord = r.orderId as unknown as {
+          _id?: Types.ObjectId;
+          orderNumber?: string;
+          totalAmount?: number;
+          shippingName?: string;
+          shippingPhone?: string;
+          status?: string;
+          paymentStatus?: string;
+        } | null;
+        const usr = r.userId as unknown as { name?: string; email?: string } | null;
+        return {
+          id: String(r._id),
+          orderId: ord?._id ? String(ord._id) : String(r.orderId),
+          orderNumber: ord?.orderNumber || 'N/A',
+          orderTotal: ord?.totalAmount || 0,
+          customerName: usr?.name || ord?.shippingName || 'Guest',
+          customerEmail: usr?.email || '',
+          customerPhone: ord?.shippingPhone || '',
+          reason: r.reason,
+          status: r.status,
+          refundAmount: r.refundAmount || 0,
+          adminNotes: r.adminNotes || '',
+          createdAt: (r as unknown as { createdAt: Date }).createdAt,
+        };
+      }),
+    };
+  }
+
+  async updateReturnRequest(
+    id: string,
+    body: { status: string; refundAmount?: number; adminNotes?: string },
+    adminId?: string,
+  ) {
+    if (!Types.ObjectId.isValid(id)) {
+      throw new BadRequestException('Invalid return request ID');
+    }
+    const existing = await this.returnModel.findById(id);
+    if (!existing) throw new NotFoundException('Return request not found');
+
+    existing.status = body.status;
+    if (body.refundAmount !== undefined) {
+      existing.refundAmount = Number(body.refundAmount);
+    }
+    if (body.adminNotes !== undefined) {
+      existing.adminNotes = body.adminNotes;
+    }
+    await existing.save();
+
+    if (existing.orderId) {
+      const orderUpdate: Record<string, unknown> = {};
+      if (body.status === 'REFUNDED') {
+        orderUpdate.status = 'REFUNDED';
+        orderUpdate.paymentStatus = 'REFUNDED';
+        if (existing.refundAmount > 0) {
+          orderUpdate.refundAmount = existing.refundAmount;
+        }
+      } else if (body.status === 'APPROVED') {
+        orderUpdate.status = 'RETURN_REQUESTED';
+      } else if (body.status === 'RECEIVED') {
+        orderUpdate.status = 'RETURNED';
+      }
+      if (Object.keys(orderUpdate).length) {
+        await this.orderModel.findByIdAndUpdate(existing.orderId, {
+          $set: orderUpdate,
+          $push: {
+            timeline: {
+              status: String(orderUpdate.status || body.status),
+              note: `Return ${body.status}${body.adminNotes ? `: ${body.adminNotes}` : ''}`,
+              notifiedCustomer: true,
+              createdAt: new Date(),
+            },
+          },
+        });
+      }
+    }
+
+    await this.logModel.create({
+      userId: adminId ? new Types.ObjectId(adminId) : undefined,
+      action: 'UPDATE_RETURN_REQUEST',
+      entityType: 'ReturnRequest',
+      entityId: id,
+      details: `Status=${body.status}, Refund=₹${existing.refundAmount}`,
+    });
+
+    return { returnRequest: { ...existing.toObject(), id: String(existing._id) } };
+  }
+
+  async getAuditLogs(action?: string, entityType?: string, q?: string) {
+    const query: Record<string, unknown> = {};
+    if (action) query.action = action;
+    if (entityType) query.entityType = entityType;
+    if (q) {
+      query.$or = [
+        { action: new RegExp(q, 'i') },
+        { entityType: new RegExp(q, 'i') },
+        { details: new RegExp(q, 'i') },
+      ];
+    }
+    const logs = await this.logModel
+      .find(query)
+      .populate('userId', 'name email role')
+      .sort({ createdAt: -1 })
+      .limit(150)
+      .lean();
+    return {
+      logs: logs.map((l) => {
+        const usr = l.userId as unknown as {
+          name?: string;
+          email?: string;
+          role?: string;
+        } | null;
+        return {
+          id: String(l._id),
+          action: l.action,
+          entityType: l.entityType,
+          entityId: l.entityId || '',
+          details: l.details || '',
+          actorName: usr?.name || 'System',
+          actorEmail: usr?.email || '',
+          actorRole: usr?.role || 'ADMIN',
+          createdAt: (l as unknown as { createdAt: Date }).createdAt,
+        };
+      }),
     };
   }
 

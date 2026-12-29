@@ -16,6 +16,11 @@ export default function AdminMarketingAiPage() {
   const [couponVal, setCouponVal] = useState(10);
   const [couponMin, setCouponMin] = useState(499);
 
+  const [pinCode, setPinCode] = useState("");
+  const [pinCity, setPinCity] = useState("");
+  const [pinState, setPinState] = useState("");
+  const [pinDays, setPinDays] = useState(3);
+
   const [aiPrompt, setAiPrompt] = useState("Analyze inventory reorder needs and suggest promotions");
   const [aiReply, setAiReply] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -41,28 +46,64 @@ export default function AdminMarketingAiPage() {
 
   const createCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch("/api/admin/marketing", {
+    const { ok, message } = await apiJson("/api/admin/coupons", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        entity: "COUPON",
-        code: couponCode,
+        code: couponCode.trim().toUpperCase(),
         discountType: "PERCENTAGE",
         discountValue: couponVal,
         minOrderAmount: couponMin,
         description: `${couponVal}% off above ₹${couponMin}`,
+        isActive: true,
       }),
     });
-    if (res.ok) {
+    if (ok) {
       setCouponCode("");
       showToast("Coupon created");
       load();
+    } else {
+      showToast(message || "Failed to create coupon");
     }
   };
 
   const deleteCoupon = async (id: string) => {
-    await fetch(`/api/admin/marketing?entity=COUPON&id=${id}`, { method: "DELETE" });
-    load();
+    const { ok } = await apiJson(`/api/admin/coupons/${id}`, { method: "DELETE" });
+    if (ok) {
+      showToast("Coupon deleted");
+      load();
+    }
+  };
+
+  const createPincode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { ok, message } = await apiJson("/api/admin/pincodes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pincode: pinCode.trim(),
+        city: pinCity.trim(),
+        state: pinState.trim(),
+        deliveryDays: pinDays,
+      }),
+    });
+    if (ok) {
+      setPinCode("");
+      setPinCity("");
+      setPinState("");
+      showToast("Serviceable PIN code saved");
+      load();
+    } else {
+      showToast(message || "Failed to save PIN code");
+    }
+  };
+
+  const deletePincode = async (id: string) => {
+    const { ok } = await apiJson(`/api/admin/pincodes/${id}`, { method: "DELETE" });
+    if (ok) {
+      showToast("PIN code removed");
+      load();
+    }
   };
 
   const askAI = async (e: React.FormEvent) => {
@@ -158,10 +199,22 @@ export default function AdminMarketingAiPage() {
 
           <div className="rounded-2xl border border-[#E9DDC5] bg-white p-6">
             <h2 className="font-serif text-lg font-bold">Serviceable PIN Codes ({pincodes.length})</h2>
+            <form onSubmit={createPincode} className="mt-3 flex flex-wrap gap-2">
+              <input required pattern="\d{6}" maxLength={6} placeholder="PIN (6 digits)" value={pinCode} onChange={(e) => setPinCode(e.target.value)} className="w-28 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 font-mono text-xs" />
+              <input required placeholder="City" value={pinCity} onChange={(e) => setPinCity(e.target.value)} className="flex-1 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
+              <input required placeholder="State" value={pinState} onChange={(e) => setPinState(e.target.value)} className="flex-1 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
+              <input type="number" min={1} max={15} placeholder="Days" value={pinDays} onChange={(e) => setPinDays(Number(e.target.value))} className="w-16 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
+              <button type="submit" className="btn-primary rounded-xl px-4 py-2 text-xs font-semibold">Add</button>
+            </form>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
               {pincodes.map((p) => (
-                <div key={p.id} className="rounded-xl bg-[#F8F7F1] px-3 py-2">
-                  <span className="font-mono font-bold text-[#285943]">{p.pincode}</span> · {p.city} ({p.deliveryDays}d)
+                <div key={p.id} className="flex items-center justify-between rounded-xl bg-[#F8F7F1] px-3 py-2">
+                  <div>
+                    <span className="font-mono font-bold text-[#285943]">{p.pincode}</span> · {p.city} ({p.deliveryDays}d)
+                  </div>
+                  <button type="button" onClick={() => deletePincode(p.id)} className="text-rose-500">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               ))}
             </div>

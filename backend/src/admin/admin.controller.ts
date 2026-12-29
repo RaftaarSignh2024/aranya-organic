@@ -262,6 +262,59 @@ export class AdminController {
     return this.ops.createCoupon(body);
   }
 
+  @Delete('coupons/:id')
+  @ResponseMessage('Coupon deleted.')
+  deleteCoupon(@Param('id') id: string) {
+    return this.ops.deleteCoupon(id);
+  }
+
+  @Post('pincodes')
+  @ResponseMessage('Serviceable PIN code saved.')
+  createPincode(
+    @Body()
+    body: {
+      pincode: string;
+      city: string;
+      state: string;
+      deliveryDays?: number;
+      shippingCharge?: number;
+    },
+  ) {
+    return this.ops.createPincode(body);
+  }
+
+  @Delete('pincodes/:id')
+  @ResponseMessage('PIN code removed.')
+  deletePincode(@Param('id') id: string) {
+    return this.ops.deletePincode(id);
+  }
+
+  @Get('returns')
+  @ResponseMessage('Return requests loaded.')
+  getReturnRequests(@Query('status') status?: string) {
+    return this.ops.getReturnRequests(status);
+  }
+
+  @Patch('returns/:id')
+  @ResponseMessage('Return request updated.')
+  updateReturnRequest(
+    @Param('id') id: string,
+    @Body() body: { status: string; refundAmount?: number; adminNotes?: string },
+    @Req() req: { user?: { userId?: string } },
+  ) {
+    return this.ops.updateReturnRequest(id, body, req.user?.userId);
+  }
+
+  @Get('audit-logs')
+  @ResponseMessage('Audit logs loaded.')
+  getAuditLogs(
+    @Query('action') action?: string,
+    @Query('entityType') entityType?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.ops.getAuditLogs(action, entityType, q);
+  }
+
   @Post('ai')
   askAi(@Body() body: { prompt: string }) {
     return this.ops.askAi(body.prompt);

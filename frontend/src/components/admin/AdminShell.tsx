@@ -7,6 +7,7 @@ import {
   BarChart3,
   Boxes,
   ExternalLink,
+  History,
   LayoutDashboard,
   LayoutTemplate,
   Leaf,
@@ -14,6 +15,7 @@ import {
   Megaphone,
   PackageCheck,
   Receipt,
+  RotateCcw,
   ShoppingCart,
   Truck,
   Users,
@@ -37,6 +39,7 @@ const NAV_GROUPS = [
     label: "Sales & Customers",
     items: [
       { href: "/admin/orders", label: "Orders & Fulfillment", icon: ShoppingCart },
+      { href: "/admin/returns", label: "Returns & Refunds", icon: RotateCcw },
       { href: "/admin/sales", label: "Sales & GST Reports", icon: BarChart3 },
       { href: "/admin/gst", label: "Tax & GST", icon: Receipt },
       { href: "/admin/customers", label: "Customers (CRM)", icon: Users },
@@ -47,6 +50,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/admin/sections", label: "Storefront CMS", icon: LayoutTemplate },
       { href: "/admin/marketing", label: "Marketing & AI", icon: Megaphone },
+      { href: "/admin/audit", label: "Activity Logs", icon: History },
     ],
   },
 ];
