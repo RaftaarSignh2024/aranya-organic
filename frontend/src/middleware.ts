@@ -5,6 +5,30 @@ const SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET || "aranya-organics-dev-jwt-secret-change-in-production"
 );
 
+async function resolveRole(req: NextRequest, token: string): Promise<string | null> {
+  try {
+    const { payload } = await jwtVerify(token, SECRET);
+    return String(payload.role || "");
+  } catch {
+    // Fallback to backend verification in case frontend/backend JWT_SECRET differs
+    try {
+      const meRes = await fetch(new URL("/api/auth/me", req.url), {
+        headers: { cookie: req.headers.get("cookie") || "" },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!meRes.ok) return null;
+      const json = (await meRes.json()) as {
+        user?: { role?: string } | null;
+        data?: { user?: { role?: string } | null };
+      };
+      const user = json?.data?.user ?? json?.user ?? null;
+      return user?.role ? String(user.role) : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = req.headers.get("host") || "";
@@ -28,9 +52,8 @@ export async function middleware(req: NextRequest) {
     const isReauth = req.nextUrl.searchParams.get("reauth") === "1";
     const token = req.cookies.get("aranya_session")?.value;
     if (token && !isReauth) {
-      try {
-        const { payload } = await jwtVerify(token, SECRET);
-        const role = String(payload.role || "");
+      const role = await resolveRole(req, token);
+      if (role) {
         const nextParam = req.nextUrl.searchParams.get("next");
         if (nextParam && nextParam.startsWith("/")) {
           if (!nextParam.startsWith("/admin") || isAdminAllowed) {
@@ -41,8 +64,6 @@ export async function middleware(req: NextRequest) {
           return NextResponse.redirect(new URL("/admin", req.url));
         }
         return NextResponse.redirect(new URL("/account", req.url));
-      } catch {
-        // invalid/expired token, allow /login
       }
     }
     return NextResponse.next();
@@ -57,13 +78,8 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    try {
-      const { payload } = await jwtVerify(token, SECRET);
-      const role = String(payload.role || "");
-      if (!["ADMIN", "MANAGER", "STAFF"].includes(role)) {
-        return NextResponse.redirect(new URL("/login", req.url));
-      }
-    } catch {
+    const role = await resolveRole(req, token);
+    if (!role || !["ADMIN", "MANAGER", "STAFF"].includes(role)) {
       const loginUrl = new URL("/login", req.url);
       loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
