@@ -2,13 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "app": {
-      "root": "frontend",
+      "root": "frontend/",
       "framework": "nextjs"
     },
     "backend": {
-      "root": "backend",
-      "framework": "nestjs",
-      "entrypoint": "src/main.ts"
+      "root": "backend/",
+      "framework": "nestjs"
     }
   },
   "rewrites": [
