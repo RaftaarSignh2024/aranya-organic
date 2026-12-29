@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Check,
   ExternalLink,
   Eye,
@@ -11,6 +12,7 @@ import {
   FileText,
   Layers,
   LayoutTemplate,
+  MessageSquareQuote,
   Plus,
   RotateCcw,
   Save,
@@ -23,8 +25,12 @@ import { useStore } from "@/components/providers/StoreProvider";
 import { apiJson, unwrapApi } from "@/lib/api";
 import {
   BUILTIN_SECTION_KEYS,
+  DEFAULT_GUIDES,
   DEFAULT_HOMEPAGE_SECTIONS,
+  DEFAULT_TESTIMONIALS,
+  type GuideItem,
   type SectionConfig,
+  type TestimonialItem,
 } from "@/lib/sections";
 import { DEFAULT_RETURN_POLICY, type ReturnPolicyData } from "@/lib/policy";
 import { formatCurrency } from "@/lib/format";
@@ -46,15 +52,18 @@ const SECTION_META: Record<string, { badge: string; desc: string }> = {
 
 export default function AdminSectionsPage() {
   const { showToast } = useStore();
-  const [activeTab, setActiveTab] = useState<"sections" | "policy">("sections");
+  const [activeTab, setActiveTab] = useState<"sections" | "testimonials" | "guides" | "policy">("sections");
   const [activeKey, setActiveKey] = useState<string>("bestsellers");
 
   const [sections, setSections] = useState<SectionConfig[]>(DEFAULT_HOMEPAGE_SECTIONS);
+  const [testimonials, setTestimonials] = useState<TestimonialItem[]>(DEFAULT_TESTIMONIALS);
+  const [guides, setGuides] = useState<GuideItem[]>(DEFAULT_GUIDES);
   const [policy, setPolicy] = useState<ReturnPolicyData>(DEFAULT_RETURN_POLICY);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [prodSearch, setProdSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const [savingContent, setSavingContent] = useState(false);
 
   useEffect(() => {
     fetch("/api/admin/sections", { credentials: "include" })
@@ -62,6 +71,17 @@ export default function AdminSectionsPage() {
       .then((raw) => {
         const d = unwrapApi<{ sections?: SectionConfig[] }>(raw);
         if (d.sections?.length) setSections(d.sections);
+      });
+
+    fetch("/api/admin/storefront-content", { credentials: "include" })
+      .then((r) => r.json())
+      .then((raw) => {
+        const d = unwrapApi<{
+          testimonials?: TestimonialItem[];
+          guides?: GuideItem[];
+        }>(raw);
+        if (d.testimonials?.length) setTestimonials(d.testimonials);
+        if (d.guides?.length) setGuides(d.guides);
       });
 
     fetch("/api/admin/return-policy", { credentials: "include" })
@@ -118,6 +138,21 @@ export default function AdminSectionsPage() {
     });
     setSavingPolicy(false);
     showToast(ok ? message || "Return Policy saved!" : message || "Failed to save policy");
+  };
+
+  const saveContent = async () => {
+    setSavingContent(true);
+    const { ok, message } = await apiJson("/api/admin/storefront-content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ testimonials, guides }),
+    });
+    setSavingContent(false);
+    showToast(
+      ok
+        ? message || "Testimonials & Food Wisdom Guides published!"
+        : message || "Failed to save"
+    );
   };
 
   const addCustomSection = () => {
@@ -181,7 +216,7 @@ export default function AdminSectionsPage() {
             >
               <Save className="h-4 w-4" /> {saving ? "Saving..." : "Publish Sections"}
             </button>
-          ) : (
+          ) : activeTab === "policy" ? (
             <button
               onClick={savePolicy}
               disabled={savingPolicy}
@@ -189,13 +224,21 @@ export default function AdminSectionsPage() {
             >
               <Save className="h-4 w-4" /> {savingPolicy ? "Saving..." : "Publish Policy"}
             </button>
+          ) : (
+            <button
+              onClick={saveContent}
+              disabled={savingContent}
+              className="btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2 text-xs font-semibold disabled:opacity-60"
+            >
+              <Save className="h-4 w-4" /> {savingContent ? "Saving..." : "Publish Content"}
+            </button>
           )}
         </div>
       }
     >
       {/* Mode Switcher */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex rounded-2xl border border-[#E9DDC5] bg-white p-1">
+        <div className="inline-flex flex-wrap rounded-2xl border border-[#E9DDC5] bg-white p-1">
           <button
             type="button"
             onClick={() => setActiveTab("sections")}
@@ -206,6 +249,28 @@ export default function AdminSectionsPage() {
             }`}
           >
             <LayoutTemplate className="h-4 w-4" /> Homepage Sections ({sections.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("testimonials")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === "testimonials"
+                ? "bg-[#285943] text-white shadow-xs"
+                : "text-[#26352B]/75 hover:text-[#26352B]"
+            }`}
+          >
+            <MessageSquareQuote className="h-4 w-4" /> Testimonials ({testimonials.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("guides")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === "guides"
+                ? "bg-[#285943] text-white shadow-xs"
+                : "text-[#26352B]/75 hover:text-[#26352B]"
+            }`}
+          >
+            <BookOpen className="h-4 w-4" /> Food Wisdom Guides ({guides.length})
           </button>
           <button
             type="button"
@@ -475,6 +540,282 @@ export default function AdminSectionsPage() {
               )}
             </div>
           )}
+        </div>
+      ) : activeTab === "testimonials" ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-2xl border border-[#E9DDC5] bg-white p-5">
+            <div>
+              <h2 className="font-serif text-lg font-bold">Customer Testimonials</h2>
+              <p className="text-xs text-[#26352B]/65">
+                Shown in the &ldquo;Words from Our Community&rdquo; section on the homepage.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setTestimonials((prev) => [
+                  ...prev,
+                  {
+                    id: `test-${Date.now().toString(36)}`,
+                    name: "New Customer",
+                    city: "Mumbai",
+                    quote: "Pure, traceable organic quality.",
+                    rating: 5,
+                    visible: true,
+                  },
+                ])
+              }
+              className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+            >
+              <Plus className="h-4 w-4" /> Add Testimonial
+            </button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {testimonials.map((t, idx) => (
+              <div
+                key={t.id}
+                className="space-y-3 rounded-2xl border border-[#E9DDC5] bg-white p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#285943]">
+                    Testimonial #{idx + 1}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTestimonials((prev) =>
+                          prev.map((x) =>
+                            x.id === t.id ? { ...x, visible: !x.visible } : x
+                          )
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        t.visible
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {t.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                      {t.visible ? "Visible" : "Hidden"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTestimonials((prev) => prev.filter((x) => x.id !== t.id))
+                      }
+                      className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="sm:col-span-1">
+                    <label className="text-[11px] font-semibold text-[#26352B]/70">
+                      Customer Name
+                    </label>
+                    <input
+                      value={t.name}
+                      onChange={(e) =>
+                        setTestimonials((prev) =>
+                          prev.map((x) =>
+                            x.id === t.id ? { ...x, name: e.target.value } : x
+                          )
+                        )
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="text-[11px] font-semibold text-[#26352B]/70">
+                      City
+                    </label>
+                    <input
+                      value={t.city}
+                      onChange={(e) =>
+                        setTestimonials((prev) =>
+                          prev.map((x) =>
+                            x.id === t.id ? { ...x, city: e.target.value } : x
+                          )
+                        )
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="text-[11px] font-semibold text-[#26352B]/70">
+                      Rating (1-5)
+                    </label>
+                    <select
+                      value={t.rating}
+                      onChange={(e) =>
+                        setTestimonials((prev) =>
+                          prev.map((x) =>
+                            x.id === t.id ? { ...x, rating: Number(e.target.value) } : x
+                          )
+                        )
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs outline-none"
+                    >
+                      {[5, 4, 3, 2, 1].map((r) => (
+                        <option key={r} value={r}>
+                          {r} Stars
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-[#26352B]/70">
+                    Quote
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={t.quote}
+                    onChange={(e) =>
+                      setTestimonials((prev) =>
+                        prev.map((x) =>
+                          x.id === t.id ? { ...x, quote: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-2.5 text-xs outline-none"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : activeTab === "guides" ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-2xl border border-[#E9DDC5] bg-white p-5">
+            <div>
+              <h2 className="font-serif text-lg font-bold">
+                Food Wisdom &amp; Purity Guides
+              </h2>
+              <p className="text-xs text-[#26352B]/65">
+                Shown in the &ldquo;Aranya Journal&rdquo; section on the homepage.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setGuides((prev) => [
+                  ...prev,
+                  {
+                    id: `blog-${Date.now().toString(36)}`,
+                    category: "Purity Guide",
+                    title: "New Organic Food Wisdom Guide",
+                    excerpt: "Share sourcing transparency, nutrition, and usage tips.",
+                    visible: true,
+                  },
+                ])
+              }
+              className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+            >
+              <Plus className="h-4 w-4" /> Add Guide
+            </button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {guides.map((g, idx) => (
+              <div
+                key={g.id}
+                className="space-y-3 rounded-2xl border border-[#E9DDC5] bg-white p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#285943]">
+                    Guide #{idx + 1}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGuides((prev) =>
+                          prev.map((x) =>
+                            x.id === g.id ? { ...x, visible: !x.visible } : x
+                          )
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        g.visible
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {g.visible ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                      {g.visible ? "Visible" : "Hidden"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGuides((prev) => prev.filter((x) => x.id !== g.id))
+                      }
+                      className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-[#26352B]/70">
+                    Category Badge
+                  </label>
+                  <input
+                    value={g.category}
+                    onChange={(e) =>
+                      setGuides((prev) =>
+                        prev.map((x) =>
+                          x.id === g.id ? { ...x, category: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-[#26352B]/70">
+                    Guide Title
+                  </label>
+                  <input
+                    value={g.title}
+                    onChange={(e) =>
+                      setGuides((prev) =>
+                        prev.map((x) =>
+                          x.id === g.id ? { ...x, title: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-[#26352B]/70">
+                    Excerpt / Summary
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={g.excerpt}
+                    onChange={(e) =>
+                      setGuides((prev) =>
+                        prev.map((x) =>
+                          x.id === g.id ? { ...x, excerpt: e.target.value } : x
+                        )
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-2.5 text-xs outline-none"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         /* Return & Refund Policy Split-Pane Studio */

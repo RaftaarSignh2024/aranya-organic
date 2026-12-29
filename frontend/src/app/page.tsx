@@ -11,7 +11,14 @@ import {
   Truck,
 } from "lucide-react";
 import { unwrapApi } from "@/lib/api";
-import { DEFAULT_HOMEPAGE_SECTIONS, type SectionConfig } from "@/lib/sections";
+import {
+  DEFAULT_GUIDES,
+  DEFAULT_HOMEPAGE_SECTIONS,
+  DEFAULT_TESTIMONIALS,
+  type GuideItem,
+  type SectionConfig,
+  type TestimonialItem,
+} from "@/lib/sections";
 import { StoreShell } from "@/components/store/StoreShell";
 import { ProductCard, type ProductCardData } from "@/components/store/ProductCard";
 
@@ -22,37 +29,6 @@ interface HomeCategory {
   description?: string | null;
   imageUrl?: string | null;
 }
-
-interface HomeBlog {
-  id: string;
-  category: string;
-  title: string;
-  excerpt: string;
-}
-
-const DEFAULT_BLOGS: HomeBlog[] = [
-  {
-    id: "blog-1",
-    category: "Ayurveda & Ghee",
-    title: "Why Bilona-Churned A2 Ghee Retains More Butyrate",
-    excerpt:
-      "Slow-culturing whole A2 milk into curd before wooden-churning preserves fat-soluble vitamins and gut-nourishing short-chain fatty acids.",
-  },
-  {
-    id: "blog-2",
-    category: "Raw Honey",
-    title: "How to Identify Unheated Multiflora Forest Honey",
-    excerpt:
-      "Raw, unfiltered honey retains natural pollen, diastase enzymes, and gentle floral aromatics lost during industrial pasteurization.",
-  },
-  {
-    id: "blog-3",
-    category: "Himalayan Tea",
-    title: "First Flush vs. Whole-Leaf Green Tea: Brewing Temperatures",
-    excerpt:
-      "Steeping delicate single-estate Himalayan leaves at 80–85°C unlocks sweet vegetal notes without bitterness.",
-  },
-];
 
 export const dynamic = "force-dynamic";
 
@@ -72,15 +48,30 @@ async function getHomeData() {
       if (catRes.ok && prodRes.ok) {
         const catJson = await catRes.json();
         const prodJson = await prodRes.json();
-        const secJson = secRes.ok ? await secRes.json() : { sections: DEFAULT_HOMEPAGE_SECTIONS };
+        const secJson = secRes.ok
+          ? await secRes.json()
+          : {
+              sections: DEFAULT_HOMEPAGE_SECTIONS,
+              testimonials: DEFAULT_TESTIMONIALS,
+              guides: DEFAULT_GUIDES,
+            };
         const catData = unwrapApi<{ categories?: HomeCategory[] }>(catJson);
         const prodData = unwrapApi<{ products?: ProductCardData[] }>(prodJson);
-        const secData = unwrapApi<{ sections?: SectionConfig[] }>(secJson);
+        const secData = unwrapApi<{
+          sections?: SectionConfig[];
+          testimonials?: TestimonialItem[];
+          guides?: GuideItem[];
+        }>(secJson);
         return {
           categories: (catData.categories || []) as HomeCategory[],
           products: (prodData.products || []) as ProductCardData[],
           sections: (secData.sections || DEFAULT_HOMEPAGE_SECTIONS) as SectionConfig[],
-          blogs: DEFAULT_BLOGS,
+          testimonials: (secData.testimonials || DEFAULT_TESTIMONIALS).filter(
+            (t) => t.visible !== false
+          ),
+          blogs: (secData.guides || DEFAULT_GUIDES).filter(
+            (g) => g.visible !== false
+          ),
         };
       }
     } catch {
@@ -92,12 +83,13 @@ async function getHomeData() {
     categories: [] as HomeCategory[],
     products: [] as ProductCardData[],
     sections: DEFAULT_HOMEPAGE_SECTIONS,
-    blogs: DEFAULT_BLOGS,
+    testimonials: DEFAULT_TESTIMONIALS,
+    blogs: DEFAULT_GUIDES,
   };
 }
 
 export default async function HomePage() {
-  const { categories, products, sections, blogs } = await getHomeData();
+  const { categories, products, sections, testimonials, blogs } = await getHomeData();
 
   const pickProducts = (sec: SectionConfig) => {
     if (sec.productIds?.length) {
@@ -360,26 +352,10 @@ export default async function HomePage() {
           <h2 className="mt-1 font-serif text-3xl font-bold text-[#26352B]">Words from Our Community</h2>
         </div>
         <div className="mt-8 grid gap-6 md:grid-cols-3">
-          {[
-            {
-              name: "Ananya Deshmukh",
-              city: "Mumbai",
-              quote: "The A2 Gir Cow Bilona Ghee has the exact grainy texture and aroma my grandmother used to make at home.",
-            },
-            {
-              name: "Dr. Vikramaditya Rao",
-              city: "Bengaluru",
-              quote: "Finally a brand that shares real batch traceability and NMR purity data. Lakadong turmeric potency is unmatched.",
-            },
-            {
-              name: "Meera Krishnan",
-              city: "Chennai",
-              quote: "Switched our entire kitchen to Aranya cold-pressed oils and unpolished dals. Delivery is always plastic-free and prompt.",
-            },
-          ].map((t) => (
-            <div key={t.name} className="card-organic p-6">
+          {testimonials.map((t) => (
+            <div key={t.id || t.name} className="card-organic p-6">
               <div className="flex gap-1 text-amber-400">
-                {[...Array(5)].map((_, i) => (
+                {[...Array(Math.min(5, Math.max(1, t.rating || 5)))].map((_, i) => (
                   <Star key={i} className="h-4 w-4 fill-current" />
                 ))}
               </div>

@@ -252,6 +252,21 @@ export class AdminController {
     return this.ops.saveHomepageSections(body.sections || []);
   }
 
+  @Get('storefront-content')
+  @ResponseMessage('Storefront testimonials & guides loaded.')
+  getStorefrontContent() {
+    return this.ops.getStorefrontContent();
+  }
+
+  @Post('storefront-content')
+  @ResponseMessage('Testimonials & guides saved successfully.')
+  saveStorefrontContent(
+    @Body() body: { testimonials?: unknown[]; guides?: unknown[] },
+    @Req() req: { user?: { userId?: string } },
+  ) {
+    return this.ops.saveStorefrontContent(body, req.user?.userId);
+  }
+
   @Get('marketing')
   getMarketing() {
     return this.ops.getMarketingData();
