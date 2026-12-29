@@ -99,7 +99,13 @@ async function createApp() {
       .addBearerAuth()
       .build();
     const doc = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('api/docs', app, doc);
+    SwaggerModule.setup('api/docs', app, doc, process.env.VERCEL ? {
+      customCssUrl: 'https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui.css',
+      customJs: [
+        'https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui-bundle.js',
+        'https://unpkg.com/swagger-ui-dist@5.18.2/swagger-ui-standalone-preset.js',
+      ],
+    } : undefined);
   } catch (err) {
     console.warn('Swagger setup skipped in serverless runtime:', err);
   }
