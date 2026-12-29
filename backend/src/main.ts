@@ -62,7 +62,7 @@ function createAdminFrontendProxy(frontendBaseUrl: string) {
   };
 }
 
-async function bootstrap() {
+async function createApp() {
   const app = await NestFactory.create(AppModule);
 
   // Proxy Admin UI & assets on port 4000 in local dev while keeping /api/* in NestJS
@@ -104,9 +104,37 @@ async function bootstrap() {
     console.warn('Swagger setup skipped in serverless runtime:', err);
   }
 
-  const port = process.env.PORT || 4000;
-  await app.listen(port);
-  console.log(`Aranya NestJS + MongoDB API & Admin Gateway running on http://localhost:${port}`);
-  console.log(`Swagger Docs available at http://localhost:${port}/api/docs`);
+  return app;
 }
-bootstrap();
+
+type ExpressHandler = (req: Request, res: Response) => unknown;
+
+let cachedHandler: ExpressHandler | null = null;
+let initPromise: Promise<ExpressHandler> | null = null;
+
+async function getServerlessHandler(): Promise<ExpressHandler> {
+  if (cachedHandler) return cachedHandler;
+  if (!initPromise) {
+    initPromise = createApp().then(async (app) => {
+      await app.init();
+      const instance = app.getHttpAdapter().getInstance() as ExpressHandler;
+      cachedHandler = instance;
+      return instance;
+    });
+  }
+  return initPromise;
+}
+
+export default async function handler(req: Request, res: Response) {
+  const server = await getServerlessHandler();
+  return server(req, res);
+}
+
+if (!process.env.VERCEL) {
+  createApp().then(async (app) => {
+    const port = process.env.PORT || 4000;
+    await app.listen(port);
+    console.log(`Aranya NestJS + MongoDB API & Admin Gateway running on http://localhost:${port}`);
+    console.log(`Swagger Docs available at http://localhost:${port}/api/docs`);
+  });
+}
