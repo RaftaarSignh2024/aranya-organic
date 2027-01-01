@@ -170,6 +170,9 @@ export default function AdminSettingsPage() {
       body: JSON.stringify({ settings: form }),
     });
     setSaving(false);
+    if (ok) {
+      window.dispatchEvent(new Event("aranya-theme-updated"));
+    }
     showToast(ok ? message || "Settings saved!" : message || "Failed to save settings");
   };
 
@@ -464,6 +467,25 @@ export default function AdminSettingsPage() {
                     </span>
                   </div>
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#E9DDC5] pt-4">
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-4 py-2 text-xs font-semibold text-[#26352B] hover:border-[#285943]"
+                >
+                  View Storefront
+                </a>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" />
+                  {saving ? "Saving..." : "Save & Apply Theme"}
+                </button>
               </div>
             </div>
           </div>
