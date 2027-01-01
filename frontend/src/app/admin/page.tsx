@@ -75,6 +75,7 @@ export default function AdminDashboardPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [chartMetric, setChartMetric] = useState<"revenue" | "orders">("revenue");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -118,6 +119,7 @@ export default function AdminDashboardPage() {
 
   const trend = data.salesTrend || [];
   const maxRev = Math.max(100, ...trend.map((d) => d.revenue));
+  const maxOrd = Math.max(5, ...trend.map((d) => d.orders));
   const totalPayRev = Math.max(
     1,
     (data.revenueByPayment || []).reduce((s, p) => s + p.revenue, 0)
@@ -182,6 +184,30 @@ export default function AdminDashboardPage() {
         </div>
       }
     >
+      {/* Quick Operations Bar */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E9DDC5] bg-white px-4 py-3">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-[#26352B]/55">
+          Quick Actions
+        </span>
+        <div className="flex flex-wrap gap-2 text-xs font-semibold">
+          <Link href="/admin/products" className="rounded-xl bg-[#285943] px-3 py-1.5 text-white hover:bg-[#1e4634]">
+            + Manage Products
+          </Link>
+          <Link href="/admin/orders" className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-[#26352B] hover:border-[#285943]">
+            Orders Queue
+          </Link>
+          <Link href="/admin/returns" className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-[#26352B] hover:border-[#285943]">
+            Returns &amp; Refunds
+          </Link>
+          <Link href="/admin/gst" className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-[#26352B] hover:border-[#285943]">
+            Tax / GST Reports
+          </Link>
+          <Link href="/admin/settings" className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-[#26352B] hover:border-[#285943]">
+            Store Settings
+          </Link>
+        </div>
+      </div>
+
       {/* 10 Clickable KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         {kpiCards.map((k) => (
@@ -211,14 +237,36 @@ export default function AdminDashboardPage() {
               </h2>
               <p className="text-xs text-[#26352B]/60">Hover bars to inspect daily revenue and order volume</p>
             </div>
-            {activePoint && (
-              <div className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-right text-xs">
-                <span className="font-semibold text-[#26352B]">{activePoint.date}</span>
-                <span className="mx-2 text-[#26352B]/30">|</span>
-                <span className="font-bold text-[#285943]">{formatCurrency(activePoint.revenue)}</span>
-                <span className="ml-1.5 text-[#26352B]/65">({activePoint.orders} orders)</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("revenue")}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    chartMetric === "revenue" ? "bg-[#285943] text-white" : "text-[#26352B]/70"
+                  }`}
+                >
+                  Revenue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("orders")}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    chartMetric === "orders" ? "bg-[#285943] text-white" : "text-[#26352B]/70"
+                  }`}
+                >
+                  Orders
+                </button>
               </div>
-            )}
+              {activePoint && (
+                <div className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-right text-xs">
+                  <span className="font-semibold text-[#26352B]">{activePoint.date}</span>
+                  <span className="mx-2 text-[#26352B]/30">|</span>
+                  <span className="font-bold text-[#285943]">{formatCurrency(activePoint.revenue)}</span>
+                  <span className="ml-1.5 text-[#26352B]/65">({activePoint.orders} orders)</span>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="relative mt-6">
@@ -236,7 +284,9 @@ export default function AdminDashboardPage() {
                     style={{ bottom: `${ratio * 180 + 24}px` }}
                   >
                     <span className="w-12 pr-2 text-right text-[10px] text-[#26352B]/50">
-                      ₹{Math.round((maxRev * ratio) / 100) * 100}
+                      {chartMetric === "revenue"
+                        ? `₹${Math.round((maxRev * ratio) / 100) * 100}`
+                        : Math.round(maxOrd * ratio)}
                     </span>
                     <div className="h-px flex-1 border-b border-dashed border-[#E9DDC5]" />
                   </div>
@@ -245,7 +295,10 @@ export default function AdminDashboardPage() {
                 {/* Bars */}
                 <div className="relative z-10 flex h-full items-end gap-2 pb-6 pt-4">
                   {trend.map((d, idx) => {
-                    const heightPx = Math.max(8, (d.revenue / maxRev) * 180);
+                    const heightPx =
+                      chartMetric === "revenue"
+                        ? Math.max(8, (d.revenue / maxRev) * 180)
+                        : Math.max(8, (d.orders / maxOrd) * 180);
                     return (
                       <div
                         key={d.date}
