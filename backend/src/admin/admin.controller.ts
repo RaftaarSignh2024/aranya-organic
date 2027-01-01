@@ -372,4 +372,21 @@ export class AdminController {
   ) {
     return this.ops.updateProductGst(id, body, req.user?.userId);
   }
+
+  @Get('settings')
+  @ResponseMessage('Store settings loaded.')
+  getStoreSettings() {
+    return this.ops.getStoreSettings();
+  }
+
+  @Post('settings')
+  @ResponseMessage('Store settings saved successfully.')
+  saveStoreSettings(
+    @Body() body: { settings?: Record<string, unknown> } & Record<string, unknown>,
+    @Req() req: { user?: { userId?: string } },
+  ) {
+    const payload =
+      body.settings && typeof body.settings === 'object' ? body.settings : body;
+    return this.ops.saveStoreSettings(payload, req.user?.userId);
+  }
 }

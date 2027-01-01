@@ -18,6 +18,12 @@ import { ResponseMessage } from '../common/response.interceptor';
 export class CatalogController {
   constructor(private catalogService: CatalogService) {}
 
+  @Get('storefront/settings')
+  @ResponseMessage('Storefront settings fetched successfully.')
+  getPublicSettings() {
+    return this.catalogService.getPublicSettings();
+  }
+
   @Get('storefront/return-policy')
   @ResponseMessage('Return policy fetched successfully.')
   getReturnPolicy() {

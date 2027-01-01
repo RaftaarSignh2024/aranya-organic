@@ -25,6 +25,45 @@ export class CatalogService {
     @InjectModel(Order.name) private orderModel: Model<OrderDocument>,
   ) {}
 
+  async getPublicSettings() {
+    const doc = await this.settingModel
+      .findOne({ key: 'store_settings' })
+      .lean();
+    const defaults = {
+      storeName: 'Aranya Organics',
+      tagline: 'Pure · Traceable · Organic',
+      supportEmail: 'care@aranyaorganics.in',
+      supportPhone: '+91 98200 11223',
+      whatsappNumber: '+91 98200 11223',
+      address: 'Kala Ghoda, Fort, Mumbai, Maharashtra 400001',
+      announcementBarEnabled: true,
+      announcementBarText:
+        'Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off',
+      freeShippingThreshold: 799,
+      standardShippingFee: 60,
+      codEnabled: true,
+      codFee: 0,
+      onlinePaymentEnabled: true,
+      allowGuestCheckout: true,
+      estimatedDeliveryDays: 4,
+      minOrderAmount: 199,
+      metaTitle: 'Aranya Organics — Certified Organic Ghee, Teas & Raw Honey',
+      metaDescription:
+        'Farm-direct, lab-tested certified organic Normal A2 Bilona ghee, Turmeric ghee, single-estate Himalayan teas, and raw forest honey.',
+      instagramUrl: 'https://instagram.com/aranyaorganics',
+      facebookUrl: 'https://facebook.com/aranyaorganics',
+      youtubeUrl: '',
+    };
+    if (doc?.value) {
+      try {
+        return { settings: { ...defaults, ...JSON.parse(doc.value) } };
+      } catch {
+        // fallback
+      }
+    }
+    return { settings: defaults };
+  }
+
   async getReturnPolicy() {
     const doc = await this.settingModel
       .findOne({ key: 'return_policy' })

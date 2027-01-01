@@ -1318,4 +1318,73 @@ export class AdminOperationsService {
     });
     return this.getStorefrontContent();
   }
+
+  private defaultStoreSettings() {
+    return {
+      storeName: 'Aranya Organics',
+      tagline: 'Pure · Traceable · Organic',
+      supportEmail: 'care@aranyaorganics.in',
+      supportPhone: '+91 98200 11223',
+      whatsappNumber: '+91 98200 11223',
+      address: 'Kala Ghoda, Fort, Mumbai, Maharashtra 400001',
+      announcementBarEnabled: true,
+      announcementBarText:
+        'Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off',
+      freeShippingThreshold: 799,
+      standardShippingFee: 60,
+      codEnabled: true,
+      codFee: 0,
+      onlinePaymentEnabled: true,
+      paymentProvider: 'razorpay',
+      allowGuestCheckout: true,
+      estimatedDeliveryDays: 4,
+      orderNumberPrefix: 'ARN',
+      minOrderAmount: 199,
+      autoConfirmPaidOrders: true,
+      lowStockThreshold: 10,
+      expiryAlertDays: 45,
+      allowNegativeStock: false,
+      metaTitle: 'Aranya Organics — Certified Organic Ghee, Teas & Raw Honey',
+      metaDescription:
+        'Farm-direct, lab-tested certified organic Normal A2 Bilona ghee, Turmeric ghee, single-estate Himalayan teas, and raw forest honey.',
+      instagramUrl: 'https://instagram.com/aranyaorganics',
+      facebookUrl: 'https://facebook.com/aranyaorganics',
+      youtubeUrl: '',
+    };
+  }
+
+  async getStoreSettings() {
+    const doc = await this.settingModel
+      .findOne({ key: 'store_settings' })
+      .lean();
+    const defaults = this.defaultStoreSettings();
+    if (doc?.value) {
+      try {
+        return { settings: { ...defaults, ...JSON.parse(doc.value) } };
+      } catch {
+        // fallback
+      }
+    }
+    return { settings: defaults };
+  }
+
+  async saveStoreSettings(
+    settings: Record<string, unknown>,
+    adminId?: string,
+  ) {
+    const merged = { ...this.defaultStoreSettings(), ...settings };
+    await this.settingModel.findOneAndUpdate(
+      { key: 'store_settings' },
+      { key: 'store_settings', value: JSON.stringify(merged) },
+      { upsert: true, returnDocument: 'after' },
+    );
+    await this.logModel.create({
+      userId: adminId ? new Types.ObjectId(adminId) : undefined,
+      action: 'UPDATE_STORE_SETTINGS',
+      entityType: 'StoreSetting',
+      entityId: 'store_settings',
+      details: `Updated settings for ${merged.storeName} (FreeShip >= ₹${merged.freeShippingThreshold}, COD=${merged.codEnabled})`,
+    });
+    return { settings: merged };
+  }
 }

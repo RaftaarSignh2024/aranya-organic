@@ -16,6 +16,7 @@ import {
   PackageCheck,
   Receipt,
   RotateCcw,
+  Settings,
   ShoppingCart,
   Truck,
   Users,
@@ -51,6 +52,7 @@ const NAV_GROUPS = [
       { href: "/admin/sections", label: "Storefront CMS", icon: LayoutTemplate },
       { href: "/admin/marketing", label: "Marketing", icon: Megaphone },
       { href: "/admin/audit", label: "Activity Logs", icon: History },
+      { href: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },
 ];
