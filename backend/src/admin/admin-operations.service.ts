@@ -423,6 +423,67 @@ export class AdminOperationsService {
     };
   }
 
+  async getCustomerDetail(userId: string) {
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid customer ID');
+    }
+    const customer = await this.userModel
+      .findById(userId)
+      .select('-passwordHash')
+      .lean();
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const [orders, returns] = await Promise.all([
+      this.orderModel
+        .find({ userId: new Types.ObjectId(userId) })
+        .sort({ createdAt: -1 })
+        .lean(),
+      this.returnModel
+        .find({ userId: new Types.ObjectId(userId) })
+        .populate('orderId', 'orderNumber')
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+    const activeOrders = orders.filter((o) => o.status !== 'CANCELLED');
+    const lifetimeValue = Number(
+      activeOrders.reduce((s, o) => s + (o.totalAmount || 0), 0).toFixed(2),
+    );
+    const avgOrderValue = activeOrders.length
+      ? Number((lifetimeValue / activeOrders.length).toFixed(2))
+      : 0;
+
+    return {
+      customer: {
+        ...customer,
+        id: String(customer._id),
+      },
+      stats: {
+        orderCount: activeOrders.length,
+        lifetimeValue,
+        avgOrderValue,
+        lastOrderDate: orders[0]
+          ? (orders[0] as unknown as { createdAt: Date }).createdAt
+          : null,
+        returnsCount: returns.length,
+      },
+      orders: orders.map((o) => normalizeOrder(o)),
+      returns: returns.map((r) => {
+        const ord = r.orderId as unknown as { orderNumber?: string } | null;
+        return {
+          id: String(r._id),
+          orderNumber: ord?.orderNumber || 'N/A',
+          reason: r.reason,
+          status: r.status,
+          refundAmount: r.refundAmount || 0,
+          createdAt: (r as unknown as { createdAt: Date }).createdAt,
+        };
+      }),
+    };
+  }
+
   async updateCustomer(
     userId: string,
     body: { segment?: string; notes?: string; isActive?: boolean },

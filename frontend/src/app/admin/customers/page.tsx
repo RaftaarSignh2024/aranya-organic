@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, Search } from "lucide-react";
+import Link from "next/link";
+import { Download, Eye, Search } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
@@ -139,13 +140,19 @@ export default function AdminCustomersPage() {
               <th className="p-3.5">Orders</th>
               <th className="p-3.5">Lifetime Value</th>
               <th className="p-3.5">Joined</th>
+              <th className="p-3.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E9DDC5]/60">
             {filtered.map((c) => (
               <tr key={c.id} className="hover:bg-[#F8F7F1]/50">
                 <td className="p-3.5">
-                  <p className="font-semibold text-[#26352B]">{c.name}</p>
+                  <Link
+                    href={`/admin/customers/${c.id}`}
+                    className="font-semibold text-[#285943] hover:underline"
+                  >
+                    {c.name}
+                  </Link>
                   <p className="text-[11px] text-[#26352B]/60">{c.email}</p>
                 </td>
                 <td className="p-3.5">{c.phone || "—"}</td>
@@ -164,6 +171,14 @@ export default function AdminCustomersPage() {
                 <td className="p-3.5 font-semibold">{c.orderCount}</td>
                 <td className="p-3.5 font-bold text-[#285943]">{formatCurrency(c.lifetimeValue)}</td>
                 <td className="p-3.5 text-[#26352B]/65">{formatDate(c.createdAt)}</td>
+                <td className="p-3.5 text-right">
+                  <Link
+                    href={`/admin/customers/${c.id}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E9DDC5] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#285943] hover:bg-[#285943] hover:text-white"
+                  >
+                    <Eye className="h-3.5 w-3.5" /> View
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

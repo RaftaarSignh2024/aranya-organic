@@ -220,6 +220,12 @@ export class AdminController {
     return this.ops.listCustomers();
   }
 
+  @Get('customers/:id')
+  @ResponseMessage('Customer details loaded.')
+  getCustomerDetail(@Param('id') id: string) {
+    return this.ops.getCustomerDetail(id);
+  }
+
   @Patch('customers/:id')
   updateCustomer(
     @Param('id') id: string,
