@@ -1,12 +1,38 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Leaf, Mail, Phone, MapPin, Award } from "lucide-react";
+import { apiJson } from "@/lib/api";
 
 export function Footer() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  const [contact, setContact] = useState({
+    phone: "+91 22 4890 1200",
+    email: "care@aranyaorganics.in",
+    address: "Bandra West, Mumbai 400050",
+  });
+
+  useEffect(() => {
+    apiJson<{
+      settings?: {
+        supportPhone?: string;
+        supportEmail?: string;
+        address?: string;
+      };
+    }>("/api/storefront/settings")
+      .then(({ ok, data }) => {
+        if (ok && data?.settings) {
+          setContact({
+            phone: data.settings.supportPhone || "+91 22 4890 1200",
+            email: data.settings.supportEmail || "care@aranyaorganics.in",
+            address: data.settings.address || "Bandra West, Mumbai 400050",
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const subscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,13 +94,13 @@ export function Footer() {
               <li><Link href="/shop" className="hover:text-white">Shipping & Delivery Policy</Link></li>
               <li><Link href="/return-policy" className="hover:text-white">Returns &amp; Refund Policy</Link></li>
               <li className="flex items-center gap-2 pt-2 text-xs">
-                <Phone className="h-3.5 w-3.5 text-[#6B9B65]" /> +91 22 4890 1200
+                <Phone className="h-3.5 w-3.5 text-[#6B9B65]" /> {contact.phone}
               </li>
               <li className="flex items-center gap-2 text-xs">
-                <Mail className="h-3.5 w-3.5 text-[#6B9B65]" /> care@aranyaorganics.in
+                <Mail className="h-3.5 w-3.5 text-[#6B9B65]" /> {contact.email}
               </li>
               <li className="flex items-center gap-2 text-xs">
-                <MapPin className="h-3.5 w-3.5 text-[#6B9B65]" /> Bandra West, Mumbai 400050
+                <MapPin className="h-3.5 w-3.5 text-[#6B9B65]" /> {contact.address}
               </li>
             </ul>
           </div>

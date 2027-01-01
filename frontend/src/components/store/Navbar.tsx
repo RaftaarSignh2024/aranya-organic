@@ -34,7 +34,31 @@ export function Navbar() {
   const [showHits, setShowHits] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState({
+    enabled: true,
+    text: "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
+  });
   const router = useRouter();
+
+  useEffect(() => {
+    apiJson<{
+      settings?: {
+        announcementBarEnabled?: boolean;
+        announcementBarText?: string;
+      };
+    }>("/api/storefront/settings")
+      .then(({ ok, data }) => {
+        if (ok && data?.settings) {
+          setAnnouncement({
+            enabled: data.settings.announcementBarEnabled !== false,
+            text:
+              data.settings.announcementBarText ||
+              "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -59,10 +83,11 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E9DDC5]/80 bg-[#F8F7F1]/95 backdrop-blur-md">
-      <div className="bg-[#285943] px-4 py-1.5 text-center text-xs font-medium text-[#F8F7F1]">
-        Free organic shipping on orders above ₹799 · Use code{" "}
-        <span className="font-semibold text-[#E9DDC5]">ORGANIC10</span> for 10% off
-      </div>
+      {announcement.enabled && (
+        <div className="bg-[#285943] px-4 py-1.5 text-center text-xs font-medium tracking-wide text-[#F8F7F1]">
+          {announcement.text}
+        </div>
+      )}
 
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">

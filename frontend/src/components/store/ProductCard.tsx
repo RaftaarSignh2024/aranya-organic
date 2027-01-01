@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { Heart, Eye, ShoppingBag, Star } from "lucide-react";
+import { Heart, Eye, ShieldCheck, ShoppingBag, Star } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { calculateDiscountPct, formatCurrency } from "@/lib/format";
 
@@ -39,7 +39,10 @@ export function ProductCard({
   layout?: "grid" | "list";
 }) {
   const { addToCart, wishlistIds, toggleWishlist, setQuickViewSlug } = useStore();
-  const variant = product.variants.find((v) => v.isDefault) || product.variants[0];
+  const defaultVar = product.variants.find((v) => v.isDefault) || product.variants[0];
+  const [selectedVarId, setSelectedVarId] = useState<string>(defaultVar?.id || "");
+  const variant =
+    product.variants.find((v) => v.id === selectedVarId) || defaultVar;
   if (!variant) return null;
 
   const discount = calculateDiscountPct(variant.mrp, variant.sellingPrice);
@@ -172,10 +175,18 @@ export function ProductCard({
       <div className="mt-3.5 flex flex-1 flex-col justify-between">
         <div>
           <div className="flex items-center justify-between text-xs text-[#6B9B65]">
-            <span className="font-medium">{product.category?.name || "Organic"}</span>
+            <span className="inline-flex items-center gap-1 font-medium">
+              {product.isOrganicCertified && (
+                <ShieldCheck className="h-3.5 w-3.5 text-[#285943]" />
+              )}
+              {product.category?.name || "Organic"}
+            </span>
             <span className="flex items-center gap-1 font-medium text-[#26352B]">
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
               {product.ratingAvg.toFixed(1)}
+              {product.reviewCount > 0 && (
+                <span className="text-[11px] text-[#26352B]/45">({product.reviewCount})</span>
+              )}
             </span>
           </div>
 
@@ -188,6 +199,25 @@ export function ProductCard({
           <p className="mt-1 line-clamp-2 text-xs text-[#26352B]/65">
             {product.shortDescription}
           </p>
+
+          {product.variants.length > 1 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {product.variants.slice(0, 3).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setSelectedVarId(v.id)}
+                  className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium transition ${
+                    v.id === variant.id
+                      ? "border-[#285943] bg-[#285943]/10 text-[#285943]"
+                      : "border-[#E9DDC5] bg-[#F8F7F1] text-[#26352B]/70 hover:border-[#6B9B65]"
+                  }`}
+                >
+                  {v.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="mt-4 flex items-center justify-between border-t border-[#E9DDC5]/60 pt-3">
