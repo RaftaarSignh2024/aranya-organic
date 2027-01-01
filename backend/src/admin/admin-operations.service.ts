@@ -1336,6 +1336,12 @@ export class AdminOperationsService {
       codFee: 0,
       onlinePaymentEnabled: true,
       paymentProvider: 'razorpay',
+      paymentMode: 'test',
+      paymentKeyId: '',
+      paymentKeySecret: '',
+      paymentWebhookSecret: '',
+      upiVpa: '',
+      autoCapturePayments: true,
       allowGuestCheckout: true,
       estimatedDeliveryDays: 4,
       orderNumberPrefix: 'ARN',
@@ -1353,6 +1359,18 @@ export class AdminOperationsService {
     };
   }
 
+  private maskSettingsSecrets(raw: Record<string, unknown>) {
+    const hasKeySecret = Boolean(raw.paymentKeySecret);
+    const hasWebhookSecret = Boolean(raw.paymentWebhookSecret);
+    return {
+      ...raw,
+      paymentKeySecret: hasKeySecret ? '••••••••' : '',
+      paymentWebhookSecret: hasWebhookSecret ? '••••••••' : '',
+      hasPaymentKeySecret: hasKeySecret,
+      hasPaymentWebhookSecret: hasWebhookSecret,
+    };
+  }
+
   async getStoreSettings() {
     const doc = await this.settingModel
       .findOne({ key: 'store_settings' })
@@ -1360,19 +1378,47 @@ export class AdminOperationsService {
     const defaults = this.defaultStoreSettings();
     if (doc?.value) {
       try {
-        return { settings: { ...defaults, ...JSON.parse(doc.value) } };
+        return {
+          settings: this.maskSettingsSecrets({
+            ...defaults,
+            ...JSON.parse(doc.value),
+          }),
+        };
       } catch {
         // fallback
       }
     }
-    return { settings: defaults };
+    return { settings: this.maskSettingsSecrets(defaults) };
   }
 
   async saveStoreSettings(
     settings: Record<string, unknown>,
     adminId?: string,
   ) {
-    const merged = { ...this.defaultStoreSettings(), ...settings };
+    const existingDoc = await this.settingModel
+      .findOne({ key: 'store_settings' })
+      .lean();
+    let existing: Record<string, unknown> = {};
+    if (existingDoc?.value) {
+      try {
+        existing = JSON.parse(existingDoc.value) as Record<string, unknown>;
+      } catch {
+        existing = {};
+      }
+    }
+
+    const sanitized = { ...settings };
+    delete sanitized.hasPaymentKeySecret;
+    delete sanitized.hasPaymentWebhookSecret;
+
+    if (sanitized.paymentKeySecret === '••••••••') {
+      sanitized.paymentKeySecret = existing.paymentKeySecret || '';
+    }
+    if (sanitized.paymentWebhookSecret === '••••••••') {
+      sanitized.paymentWebhookSecret = existing.paymentWebhookSecret || '';
+    }
+
+    const merged = { ...this.defaultStoreSettings(), ...existing, ...sanitized };
     await this.settingModel.findOneAndUpdate(
       { key: 'store_settings' },
       { key: 'store_settings', value: JSON.stringify(merged) },
@@ -1383,8 +1429,8 @@ export class AdminOperationsService {
       action: 'UPDATE_STORE_SETTINGS',
       entityType: 'StoreSetting',
       entityId: 'store_settings',
-      details: `Updated settings for ${merged.storeName} (FreeShip >= ₹${merged.freeShippingThreshold}, COD=${merged.codEnabled})`,
+      details: `Updated settings for ${merged.storeName} (Provider=${merged.paymentProvider}/${merged.paymentMode}, FreeShip >= ₹${merged.freeShippingThreshold}, COD=${merged.codEnabled})`,
     });
-    return { settings: merged };
+    return { settings: this.maskSettingsSecrets(merged) };
   }
 }

@@ -44,6 +44,10 @@ export class CatalogService {
       codEnabled: true,
       codFee: 0,
       onlinePaymentEnabled: true,
+      paymentProvider: 'razorpay',
+      paymentMode: 'test',
+      paymentKeyId: '',
+      upiVpa: '',
       allowGuestCheckout: true,
       estimatedDeliveryDays: 4,
       minOrderAmount: 199,
@@ -56,7 +60,10 @@ export class CatalogService {
     };
     if (doc?.value) {
       try {
-        return { settings: { ...defaults, ...JSON.parse(doc.value) } };
+        const parsed = JSON.parse(doc.value) as Record<string, unknown>;
+        delete parsed.paymentKeySecret;
+        delete parsed.paymentWebhookSecret;
+        return { settings: { ...defaults, ...parsed } };
       } catch {
         // fallback
       }

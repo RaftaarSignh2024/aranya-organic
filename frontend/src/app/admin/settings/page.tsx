@@ -3,9 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Boxes,
+  CreditCard,
   Globe,
   Save,
   Settings,
+  ShieldCheck,
   Store,
   Truck,
 } from "lucide-react";
@@ -28,6 +30,14 @@ interface StoreSettings {
   codFee: number;
   onlinePaymentEnabled: boolean;
   paymentProvider: string;
+  paymentMode: string;
+  paymentKeyId: string;
+  paymentKeySecret: string;
+  paymentWebhookSecret: string;
+  upiVpa: string;
+  autoCapturePayments: boolean;
+  hasPaymentKeySecret?: boolean;
+  hasPaymentWebhookSecret?: boolean;
   allowGuestCheckout: boolean;
   estimatedDeliveryDays: number;
   orderNumberPrefix: string;
@@ -59,6 +69,12 @@ const DEFAULTS: StoreSettings = {
   codFee: 0,
   onlinePaymentEnabled: true,
   paymentProvider: "razorpay",
+  paymentMode: "test",
+  paymentKeyId: "",
+  paymentKeySecret: "",
+  paymentWebhookSecret: "",
+  upiVpa: "",
+  autoCapturePayments: true,
   allowGuestCheckout: true,
   estimatedDeliveryDays: 4,
   orderNumberPrefix: "ARN",
@@ -77,7 +93,7 @@ const DEFAULTS: StoreSettings = {
 
 export default function AdminSettingsPage() {
   const { showToast } = useStore();
-  const [tab, setTab] = useState<"general" | "shipping" | "operations" | "seo">("general");
+  const [tab, setTab] = useState<"general" | "shipping" | "payment" | "operations" | "seo">("general");
   const [form, setForm] = useState<StoreSettings>(DEFAULTS);
   const [saving, setSaving] = useState(false);
 
@@ -124,6 +140,7 @@ export default function AdminSettingsPage() {
         {[
           { key: "general", label: "General & Brand", icon: Store },
           { key: "shipping", label: "Shipping & Checkout", icon: Truck },
+          { key: "payment", label: "Payment Gateway", icon: CreditCard },
           { key: "operations", label: "Orders & Inventory", icon: Boxes },
           { key: "seo", label: "SEO & Social", icon: Globe },
         ].map((t) => {
@@ -290,8 +307,49 @@ export default function AdminSettingsPage() {
                   className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm outline-none"
                 />
               </div>
+            </div>
+
+            <div className="space-y-2.5 border-t border-[#E9DDC5] pt-4 text-xs font-medium">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={form.allowGuestCheckout}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, allowGuestCheckout: e.target.checked }))
+                  }
+                />
+                Allow Guest Checkout (without creating an account)
+              </label>
+            </div>
+          </div>
+        )}
+
+        {tab === "payment" && (
+          <div className="rounded-2xl border border-[#E9DDC5] bg-white p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="text-xs font-medium">Online Payment Gateway</label>
+                <h2 className="flex items-center gap-2 font-serif text-lg font-bold">
+                  <CreditCard className="h-4 w-4 text-[#285943]" /> Payment Gateway Setup
+                </h2>
+                <p className="text-xs text-[#26352B]/65">
+                  Configure Razorpay, Stripe, Cashfree, PhonePe, or UPI credentials and COD rules.
+                </p>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  form.paymentMode === "live"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {form.paymentMode === "live" ? "Live Mode" : "Test / Sandbox Mode"}
+              </span>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-medium">Payment Gateway Provider</label>
                 <select
                   value={form.paymentProvider}
                   onChange={(e) =>
@@ -299,22 +357,88 @@ export default function AdminSettingsPage() {
                   }
                   className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm outline-none"
                 >
-                  <option value="razorpay">Razorpay</option>
+                  <option value="razorpay">Razorpay (UPI, Cards, NetBanking)</option>
                   <option value="stripe">Stripe</option>
+                  <option value="cashfree">Cashfree Payments</option>
+                  <option value="phonepe">PhonePe PG</option>
                   <option value="manual">Manual UPI / Bank Transfer</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium">Environment Mode</label>
+                <select
+                  value={form.paymentMode}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, paymentMode: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm outline-none"
+                >
+                  <option value="test">Test / Sandbox</option>
+                  <option value="live">Live Production</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium">Public Key / Key ID</label>
+                <input
+                  value={form.paymentKeyId}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, paymentKeyId: e.target.value }))
+                  }
+                  placeholder="rzp_live_... or pk_live_..."
+                  className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 font-mono text-sm outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium">
+                  Secret Key{" "}
+                  {form.hasPaymentKeySecret && (
+                    <span className="text-[11px] font-normal text-[#285943]">(Configured)</span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  value={form.paymentKeySecret}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, paymentKeySecret: e.target.value }))
+                  }
+                  placeholder="Enter API Key Secret"
+                  className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 font-mono text-sm outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium">
+                  Webhook Signing Secret{" "}
+                  {form.hasPaymentWebhookSecret && (
+                    <span className="text-[11px] font-normal text-[#285943]">(Configured)</span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  value={form.paymentWebhookSecret}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, paymentWebhookSecret: e.target.value }))
+                  }
+                  placeholder="whsec_..."
+                  className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 font-mono text-sm outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-medium">Merchant UPI ID / VPA (Fallback)</label>
+                <input
+                  value={form.upiVpa}
+                  onChange={(e) => setForm((f) => ({ ...f, upiVpa: e.target.value }))}
+                  placeholder="aranyaorganics@icici"
+                  className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 font-mono text-sm outline-none"
+                />
               </div>
             </div>
 
             <div className="space-y-2.5 border-t border-[#E9DDC5] pt-4 text-xs font-medium">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={form.codEnabled}
-                  onChange={(e) => setForm((f) => ({ ...f, codEnabled: e.target.checked }))}
-                />
-                Enable Cash on Delivery (COD)
-              </label>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -328,12 +452,20 @@ export default function AdminSettingsPage() {
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={form.allowGuestCheckout}
+                  checked={form.codEnabled}
+                  onChange={(e) => setForm((f) => ({ ...f, codEnabled: e.target.checked }))}
+                />
+                Enable Cash on Delivery (COD)
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={form.autoCapturePayments}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, allowGuestCheckout: e.target.checked }))
+                    setForm((f) => ({ ...f, autoCapturePayments: e.target.checked }))
                   }
                 />
-                Allow Guest Checkout (without creating an account)
+                Auto-capture authorized payments immediately
               </label>
             </div>
           </div>
