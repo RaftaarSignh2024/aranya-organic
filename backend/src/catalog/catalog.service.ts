@@ -57,6 +57,12 @@ export class CatalogService {
       instagramUrl: 'https://instagram.com/aranyaorganics',
       facebookUrl: 'https://facebook.com/aranyaorganics',
       youtubeUrl: '',
+      themePrimary: '#285943',
+      themeSecondary: '#6B9B65',
+      themeBackground: '#F8F7F1',
+      themeSurface: '#FFFFFF',
+      themeAccent: '#E9DDC5',
+      themeText: '#26352B',
     };
     if (doc?.value) {
       try {

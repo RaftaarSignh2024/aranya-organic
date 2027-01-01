@@ -5,6 +5,8 @@ import {
   Boxes,
   CreditCard,
   Globe,
+  Palette,
+  RotateCcw,
   Save,
   Settings,
   ShieldCheck,
@@ -51,7 +53,52 @@ interface StoreSettings {
   instagramUrl: string;
   facebookUrl: string;
   youtubeUrl: string;
+  themePrimary: string;
+  themeSecondary: string;
+  themeBackground: string;
+  themeSurface: string;
+  themeAccent: string;
+  themeText: string;
 }
+
+const THEME_PRESETS = [
+  {
+    name: "Aranya Forest (Default)",
+    themePrimary: "#285943",
+    themeSecondary: "#6B9B65",
+    themeBackground: "#F8F7F1",
+    themeSurface: "#FFFFFF",
+    themeAccent: "#E9DDC5",
+    themeText: "#26352B",
+  },
+  {
+    name: "Saffron & Turmeric",
+    themePrimary: "#8C4A1F",
+    themeSecondary: "#C68B2C",
+    themeBackground: "#FCF8F0",
+    themeSurface: "#FFFFFF",
+    themeAccent: "#EFE0C6",
+    themeText: "#2E2118",
+  },
+  {
+    name: "Himalayan Sage",
+    themePrimary: "#234E52",
+    themeSecondary: "#5B8E7D",
+    themeBackground: "#F4F8F6",
+    themeSurface: "#FFFFFF",
+    themeAccent: "#D8E5DF",
+    themeText: "#1E2F30",
+  },
+  {
+    name: "Terracotta Earth",
+    themePrimary: "#7A3B2E",
+    themeSecondary: "#7A8B5C",
+    themeBackground: "#FAF6F1",
+    themeSurface: "#FFFFFF",
+    themeAccent: "#EAD8C9",
+    themeText: "#2D2420",
+  },
+];
 
 const DEFAULTS: StoreSettings = {
   storeName: "Aranya Organics",
@@ -89,11 +136,17 @@ const DEFAULTS: StoreSettings = {
   instagramUrl: "https://instagram.com/aranyaorganics",
   facebookUrl: "https://facebook.com/aranyaorganics",
   youtubeUrl: "",
+  themePrimary: "#285943",
+  themeSecondary: "#6B9B65",
+  themeBackground: "#F8F7F1",
+  themeSurface: "#FFFFFF",
+  themeAccent: "#E9DDC5",
+  themeText: "#26352B",
 };
 
 export default function AdminSettingsPage() {
   const { showToast } = useStore();
-  const [tab, setTab] = useState<"general" | "shipping" | "payment" | "operations" | "seo">("general");
+  const [tab, setTab] = useState<"general" | "theme" | "shipping" | "payment" | "operations" | "seo">("general");
   const [form, setForm] = useState<StoreSettings>(DEFAULTS);
   const [saving, setSaving] = useState(false);
 
@@ -139,6 +192,7 @@ export default function AdminSettingsPage() {
       <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E9DDC5] pb-3">
         {[
           { key: "general", label: "General & Brand", icon: Store },
+          { key: "theme", label: "Theme & Colors", icon: Palette },
           { key: "shipping", label: "Shipping & Checkout", icon: Truck },
           { key: "payment", label: "Payment Gateway", icon: CreditCard },
           { key: "operations", label: "Orders & Inventory", icon: Boxes },
@@ -242,6 +296,174 @@ export default function AdminSettingsPage() {
                   }
                   className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm outline-none"
                 />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "theme" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-[#E9DDC5] bg-white p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 font-serif text-lg font-bold">
+                    <Palette className="h-4 w-4 text-[#285943]" /> Storefront Theme &amp; Colors
+                  </h2>
+                  <p className="text-xs text-[#26352B]/65">
+                    Customize the live storefront palette. Changes apply across buttons, badges, backgrounds, and typography.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((f) => ({
+                      ...f,
+                      themePrimary: DEFAULTS.themePrimary,
+                      themeSecondary: DEFAULTS.themeSecondary,
+                      themeBackground: DEFAULTS.themeBackground,
+                      themeSurface: DEFAULTS.themeSurface,
+                      themeAccent: DEFAULTS.themeAccent,
+                      themeText: DEFAULTS.themeText,
+                    }))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-1.5 text-xs font-semibold text-[#26352B] hover:border-[#285943]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Reset to Default
+                </button>
+              </div>
+
+              {/* Presets */}
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#26352B]/55">
+                  Organic Presets
+                </p>
+                <div className="mt-2 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {THEME_PRESETS.map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() =>
+                        setForm((f) => ({
+                          ...f,
+                          themePrimary: preset.themePrimary,
+                          themeSecondary: preset.themeSecondary,
+                          themeBackground: preset.themeBackground,
+                          themeSurface: preset.themeSurface,
+                          themeAccent: preset.themeAccent,
+                          themeText: preset.themeText,
+                        }))
+                      }
+                      className="flex flex-col gap-2 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-3 text-left transition hover:border-[#285943]"
+                    >
+                      <span className="text-xs font-semibold text-[#26352B]">{preset.name}</span>
+                      <div className="flex gap-1.5">
+                        {[
+                          preset.themePrimary,
+                          preset.themeSecondary,
+                          preset.themeBackground,
+                          preset.themeAccent,
+                          preset.themeText,
+                        ].map((hex, i) => (
+                          <span
+                            key={i}
+                            className="h-5 w-5 rounded-full border border-black/10"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Color Pickers */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { key: "themePrimary", label: "Primary Brand Color", desc: "Buttons, links, announcement bar" },
+                  { key: "themeSecondary", label: "Secondary Organic Color", desc: "Badges, highlights, eyebrows" },
+                  { key: "themeBackground", label: "Page Background", desc: "Main storefront canvas" },
+                  { key: "themeSurface", label: "Card Surface", desc: "Product cards & modals" },
+                  { key: "themeAccent", label: "Warm Accent / Borders", desc: "Borders, pills, dividers" },
+                  { key: "themeText", label: "Primary Ink / Text", desc: "Headings & body copy" },
+                ].map((item) => {
+                  const val = form[item.key as keyof StoreSettings] as string;
+                  return (
+                    <div
+                      key={item.key}
+                      className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-3"
+                    >
+                      <label className="text-xs font-semibold text-[#26352B]">{item.label}</label>
+                      <p className="text-[11px] text-[#26352B]/60">{item.desc}</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={val}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, [item.key]: e.target.value }))
+                          }
+                          className="h-9 w-11 cursor-pointer rounded-lg border border-[#E9DDC5] bg-white p-0.5"
+                        />
+                        <input
+                          value={val}
+                          onChange={(e) =>
+                            setForm((f) => ({ ...f, [item.key]: e.target.value }))
+                          }
+                          className="w-full rounded-lg border border-[#E9DDC5] bg-white px-2.5 py-1.5 font-mono text-xs uppercase outline-none"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Live Storefront Preview */}
+              <div
+                className="rounded-2xl border p-5 transition-colors"
+                style={{
+                  backgroundColor: form.themeBackground,
+                  borderColor: form.themeAccent,
+                  color: form.themeText,
+                }}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-widest opacity-60">
+                  Live Storefront Preview
+                </p>
+                <div
+                  className="mt-3 flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4"
+                  style={{
+                    backgroundColor: form.themeSurface,
+                    borderColor: form.themeAccent,
+                  }}
+                >
+                  <div>
+                    <span
+                      className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white"
+                      style={{ backgroundColor: form.themeSecondary }}
+                    >
+                      100% Certified Organic
+                    </span>
+                    <h3 className="mt-2 text-lg font-bold" style={{ color: form.themeText }}>
+                      Normal A2 Gir Cow Bilona Ghee
+                    </h3>
+                    <p className="text-xs opacity-75">
+                      Small-batch cultured curd ghee · ₹1,299
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="rounded-xl px-3 py-2 text-xs font-semibold"
+                      style={{ backgroundColor: form.themeAccent, color: form.themeText }}
+                    >
+                      500ml
+                    </span>
+                    <span
+                      className="rounded-xl px-4 py-2 text-xs font-semibold text-white"
+                      style={{ backgroundColor: form.themePrimary }}
+                    >
+                      Add to Cart
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

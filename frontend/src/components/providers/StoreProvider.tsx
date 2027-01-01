@@ -139,6 +139,69 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
+  useEffect(() => {
+    apiJson<{
+      settings?: {
+        themePrimary?: string;
+        themeSecondary?: string;
+        themeBackground?: string;
+        themeSurface?: string;
+        themeAccent?: string;
+        themeText?: string;
+      };
+    }>("/api/storefront/settings")
+      .then(({ ok, data }) => {
+        const s = data?.settings;
+        if (!ok || !s) return;
+        const primary = s.themePrimary || "#285943";
+        const secondary = s.themeSecondary || "#6B9B65";
+        const bg = s.themeBackground || "#F8F7F1";
+        const surface = s.themeSurface || "#FFFFFF";
+        const accent = s.themeAccent || "#E9DDC5";
+        const text = s.themeText || "#26352B";
+
+        const root = document.documentElement;
+        root.style.setProperty("--primary", primary);
+        root.style.setProperty("--secondary", secondary);
+        root.style.setProperty("--bg-cream", bg);
+        root.style.setProperty("--surface", surface);
+        root.style.setProperty("--accent", accent);
+        root.style.setProperty("--text-ink", text);
+
+        const isCustomized =
+          primary.toUpperCase() !== "#285943" ||
+          secondary.toUpperCase() !== "#6B9B65" ||
+          bg.toUpperCase() !== "#F8F7F1" ||
+          surface.toUpperCase() !== "#FFFFFF" ||
+          accent.toUpperCase() !== "#E9DDC5" ||
+          text.toUpperCase() !== "#26352B";
+
+        const styleId = "aranya-custom-theme";
+        let el = document.getElementById(styleId) as HTMLStyleElement | null;
+        if (isCustomized && !window.location.pathname.startsWith("/admin")) {
+          if (!el) {
+            el = document.createElement("style");
+            el.id = styleId;
+            document.head.appendChild(el);
+          }
+          el.textContent = `
+            .bg-\\[\\#285943\\] { background-color: ${primary} !important; }
+            .text-\\[\\#285943\\] { color: ${primary} !important; }
+            .border-\\[\\#285943\\] { border-color: ${primary} !important; }
+            .bg-\\[\\#6B9B65\\] { background-color: ${secondary} !important; }
+            .text-\\[\\#6B9B65\\] { color: ${secondary} !important; }
+            .bg-\\[\\#F8F7F1\\] { background-color: ${bg} !important; }
+            .bg-\\[\\#E9DDC5\\] { background-color: ${accent} !important; }
+            .border-\\[\\#E9DDC5\\] { border-color: ${accent} !important; }
+            .text-\\[\\#26352B\\] { color: ${text} !important; }
+          `;
+        } else if (el) {
+          el.remove();
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const logout = async () => {
     await apiJson("/api/auth/logout", { method: "POST" });
     setStoredToken(null);
