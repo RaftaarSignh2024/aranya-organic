@@ -148,8 +148,33 @@ export class AdminCatalogService {
   }
 
   async updateProduct(id: string, body: Record<string, unknown>, adminId: string) {
-    const updated = await this.productModel.findByIdAndUpdate(id, body, {
-      new: true,
+    const update: Record<string, unknown> = { ...body };
+    delete update.id;
+
+    if (typeof update.imageUrl === 'string' && update.imageUrl.trim()) {
+      const existing = await this.productModel.findById(id).lean();
+      if (!existing) throw new NotFoundException('Product not found');
+      const restImages = (existing.images || []).slice(1);
+      update.images = [
+        {
+          url: update.imageUrl.trim(),
+          alt: String(update.name || existing.name || ''),
+          sortOrder: 0,
+        },
+        ...restImages,
+      ];
+    }
+    delete update.imageUrl;
+
+    if (
+      typeof update.categoryId === 'string' &&
+      Types.ObjectId.isValid(update.categoryId)
+    ) {
+      update.categoryId = new Types.ObjectId(update.categoryId);
+    }
+
+    const updated = await this.productModel.findByIdAndUpdate(id, update, {
+      returnDocument: 'after',
     });
     if (!updated) throw new NotFoundException('Product not found');
     await this.logModel.create({

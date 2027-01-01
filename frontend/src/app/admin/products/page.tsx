@@ -60,6 +60,42 @@ export default function AdminProductsPage() {
   const [showModal, setShowModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Please select a valid image file (PNG, JPG, WebP)");
+      return;
+    }
+    setUploadingImg(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 800;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          setForm((prev) => ({ ...prev, imageUrl: dataUrl }));
+          showToast("Image uploaded and ready");
+        }
+        setUploadingImg(false);
+      };
+      img.onerror = () => {
+        setUploadingImg(false);
+        showToast("Could not read image file");
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [form, setForm] = useState({
     id: "",
@@ -625,14 +661,45 @@ export default function AdminProductsPage() {
                 <option value="ARCHIVED">Archived</option>
               </select>
             </div>
+            {/* Product Image Upload + URL (Add & Edit) */}
+            <div className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src={form.imageUrl || "/images/categories/organic-ghee.jpg"}
+                  alt="Preview"
+                  className="h-14 w-14 shrink-0 rounded-xl border border-[#E9DDC5] bg-white object-cover"
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#285943] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1e4634]">
+                      <Upload className="h-3.5 w-3.5" />
+                      {uploadingImg ? "Processing..." : "Upload Image"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    <span className="text-[11px] text-[#26352B]/60">
+                      or paste image URL below
+                    </span>
+                  </div>
+                  <input
+                    placeholder="Image URL (or uploaded data URL)"
+                    value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                    className="w-full rounded-lg border border-[#E9DDC5] bg-white px-2.5 py-1.5 text-xs outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
             {!form.id && (
               <>
                 <input placeholder="Short Description" value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} className="w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm" />
                 <textarea rows={2} placeholder="Full Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm" />
-                <div className="grid grid-cols-2 gap-2">
-                  <input placeholder="Origin (e.g. Junagadh, Gujarat)" value={form.origin} onChange={(e) => setForm({ ...form, origin: e.target.value })} className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
-                  <input placeholder="Image URL" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
-                </div>
+                <input placeholder="Origin (e.g. Junagadh, Gujarat)" value={form.origin} onChange={(e) => setForm({ ...form, origin: e.target.value })} className="w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
                 <div className="grid grid-cols-3 gap-2">
                   <input placeholder="Variant (500g)" value={form.variantName} onChange={(e) => setForm({ ...form, variantName: e.target.value })} className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />
                   <input placeholder="SKU" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs" />

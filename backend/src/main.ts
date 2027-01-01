@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { json, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import * as http from 'http';
 import { AppModule } from './app.module';
@@ -64,6 +65,8 @@ function createAdminFrontendProxy(frontendBaseUrl: string) {
 
 async function createApp() {
   const app = await NestFactory.create(AppModule);
+  app.use(json({ limit: '5mb' }));
+  app.use(urlencoded({ extended: true, limit: '5mb' }));
 
   // Proxy Admin UI & assets on port 4000 in local dev while keeping /api/* in NestJS
   if (!process.env.VERCEL) {
