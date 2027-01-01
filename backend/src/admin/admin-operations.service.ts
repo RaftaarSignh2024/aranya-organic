@@ -487,10 +487,31 @@ export class AdminOperationsService {
   async updateCustomer(
     userId: string,
     body: { segment?: string; notes?: string; isActive?: boolean },
+    adminId?: string,
   ) {
-    return this.userModel
-      .findByIdAndUpdate(userId, body, { new: true })
-      .select('-passwordHash');
+    if (!Types.ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid customer ID');
+    }
+    const updated = await this.userModel
+      .findByIdAndUpdate(userId, body, { returnDocument: 'after' })
+      .select('-passwordHash')
+      .lean();
+    if (!updated) {
+      throw new NotFoundException('Customer not found');
+    }
+    await this.logModel.create({
+      userId: adminId ? new Types.ObjectId(adminId) : undefined,
+      action:
+        body.isActive !== undefined
+          ? body.isActive
+            ? 'ACTIVATE_CUSTOMER'
+            : 'DEACTIVATE_CUSTOMER'
+          : 'UPDATE_CUSTOMER',
+      entityType: 'User',
+      entityId: userId,
+      details: `Updated ${updated.email}: segment=${updated.segment}, active=${updated.isActive}`,
+    });
+    return { customer: { ...updated, id: String(updated._id) } };
   }
 
   async getReturnPolicy() {

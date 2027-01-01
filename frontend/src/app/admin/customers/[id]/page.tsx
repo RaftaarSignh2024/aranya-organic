@@ -9,6 +9,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Power,
   Save,
   ShieldCheck,
   ShoppingBag,
@@ -122,17 +123,54 @@ export default function AdminCustomerDetailPage() {
     }
   };
 
+  const toggleAccountStatus = async () => {
+    if (!data) return;
+    const nextActive = !data.customer.isActive;
+    setSaving(true);
+    const { ok, message } = await apiJson(`/api/admin/customers/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    setSaving(false);
+    if (ok) {
+      showToast(
+        nextActive ? "Customer account activated" : "Customer account deactivated"
+      );
+      load();
+    } else {
+      showToast(message || "Failed to update account status");
+    }
+  };
+
   return (
     <AdminShell
       title={data?.customer?.name || "Customer Details"}
       subtitle={data?.customer ? `${data.customer.email} · Joined ${formatDate(data.customer.createdAt)}` : "Loading customer profile..."}
       actions={
-        <Link
-          href="/admin/customers"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DDC5] bg-white px-4 py-2 text-xs font-semibold text-[#26352B] hover:bg-[#F8F7F1]"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Customers
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {data && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={toggleAccountStatus}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold ${
+                data.customer.isActive
+                  ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              }`}
+            >
+              <Power className="h-4 w-4" />
+              {data.customer.isActive ? "Deactivate Account" : "Activate Account"}
+            </button>
+          )}
+          <Link
+            href="/admin/customers"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E9DDC5] bg-white px-4 py-2 text-xs font-semibold text-[#26352B] hover:bg-[#F8F7F1]"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to Customers
+          </Link>
+        </div>
       }
     >
       {loading ? (

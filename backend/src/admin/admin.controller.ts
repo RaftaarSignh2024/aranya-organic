@@ -227,11 +227,13 @@ export class AdminController {
   }
 
   @Patch('customers/:id')
+  @ResponseMessage('Customer account updated.')
   updateCustomer(
     @Param('id') id: string,
     @Body() body: { segment?: string; notes?: string; isActive?: boolean },
+    @Req() req: { user?: { userId?: string } },
   ) {
-    return this.ops.updateCustomer(id, body);
+    return this.ops.updateCustomer(id, body, req.user?.userId);
   }
 
   @Get('return-policy')

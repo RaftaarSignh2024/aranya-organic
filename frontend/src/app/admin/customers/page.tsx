@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, Eye, Search } from "lucide-react";
+import { Download, Eye, Power, Search } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
-import { unwrapApi } from "@/lib/api";
+import { apiJson, unwrapApi } from "@/lib/api";
 
 interface CustomerRow {
   id: string;
@@ -27,6 +27,7 @@ export default function AdminCustomersPage() {
   const [q, setQ] = useState("");
   const [segmentFilter, setSegmentFilter] = useState("");
   const [ltvFilter, setLtvFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
   const load = () => {
     fetch("/api/admin/customers", { credentials: "include" })
@@ -45,6 +46,8 @@ export default function AdminCustomersPage() {
     if (segmentFilter && c.segment !== segmentFilter) return false;
     if (ltvFilter === "ORDERS" && c.orderCount <= 0) return false;
     if (ltvFilter === "HIGH_LTV" && c.lifetimeValue < 1000) return false;
+    if (statusFilter === "ACTIVE" && !c.isActive) return false;
+    if (statusFilter === "INACTIVE" && c.isActive) return false;
     return true;
   });
 
@@ -61,15 +64,33 @@ export default function AdminCustomersPage() {
   };
 
   const updateSegment = async (userId: string, segment: string) => {
-    const res = await fetch(`/api/admin/customers/${userId}`, {
+    const { ok } = await apiJson(`/api/admin/customers/${userId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      credentials: "include",
       body: JSON.stringify({ segment }),
     });
-    if (res.ok) {
+    if (ok) {
       showToast("Customer segment updated");
       load();
+    }
+  };
+
+  const toggleActive = async (c: CustomerRow) => {
+    const nextActive = !c.isActive;
+    const { ok, message } = await apiJson(`/api/admin/customers/${c.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    if (ok) {
+      showToast(
+        nextActive
+          ? `${c.name}'s account activated`
+          : `${c.name}'s account deactivated`
+      );
+      load();
+    } else {
+      showToast(message || "Failed to update account status");
     }
   };
 
@@ -116,12 +137,22 @@ export default function AdminCustomersPage() {
           <option value="ORDERS">Repeat / Active Buyers (&gt;0 orders)</option>
           <option value="HIGH_LTV">High LTV (≥ ₹1,000)</option>
         </select>
-        {(q || segmentFilter || ltvFilter) && (
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-xl border border-[#E9DDC5] bg-white px-3 py-2 text-xs font-semibold"
+        >
+          <option value="">All Statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Deactivated</option>
+        </select>
+        {(q || segmentFilter || ltvFilter || statusFilter) && (
           <button
             onClick={() => {
               setQ("");
               setSegmentFilter("");
               setLtvFilter("");
+              setStatusFilter("");
             }}
             className="rounded-xl border border-[#E9DDC5] bg-white px-3 py-2 text-xs font-semibold text-[#285943]"
           >
@@ -139,6 +170,7 @@ export default function AdminCustomersPage() {
               <th className="p-3.5">Segment</th>
               <th className="p-3.5">Orders</th>
               <th className="p-3.5">Lifetime Value</th>
+              <th className="p-3.5">Status</th>
               <th className="p-3.5">Joined</th>
               <th className="p-3.5 text-right">Actions</th>
             </tr>
@@ -170,14 +202,39 @@ export default function AdminCustomersPage() {
                 </td>
                 <td className="p-3.5 font-semibold">{c.orderCount}</td>
                 <td className="p-3.5 font-bold text-[#285943]">{formatCurrency(c.lifetimeValue)}</td>
+                <td className="p-3.5">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                      c.isActive
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {c.isActive ? "Active" : "Deactivated"}
+                  </span>
+                </td>
                 <td className="p-3.5 text-[#26352B]/65">{formatDate(c.createdAt)}</td>
                 <td className="p-3.5 text-right">
-                  <Link
-                    href={`/admin/customers/${c.id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E9DDC5] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#285943] hover:bg-[#285943] hover:text-white"
-                  >
-                    <Eye className="h-3.5 w-3.5" /> View
-                  </Link>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(c)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
+                        c.isActive
+                          ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                      }`}
+                    >
+                      <Power className="h-3.5 w-3.5" />
+                      {c.isActive ? "Deactivate" : "Activate"}
+                    </button>
+                    <Link
+                      href={`/admin/customers/${c.id}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E9DDC5] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#285943] hover:bg-[#285943] hover:text-white"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> View
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}
