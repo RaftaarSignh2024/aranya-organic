@@ -29,50 +29,30 @@ interface SearchHit {
 }
 
 export function Navbar() {
-  const { cartCount, setIsCartOpen, user, authLoading, logout, wishlistIds } = useStore();
+  const { cartCount, setIsCartOpen, user, authLoading, logout, wishlistIds, storeSettings } = useStore();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [showHits, setShowHits] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState({
-    enabled: true,
-    text: "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
-  });
-  const [brand, setBrand] = useState({
-    storeName: "Aranya Organics",
-    tagline: "Pure · Traceable · Organic",
-    logoUrl: "",
-  });
   const [logoError, setLogoError] = useState(false);
   const router = useRouter();
 
+  const announcement = {
+    enabled: storeSettings.announcementBarEnabled !== false,
+    text:
+      storeSettings.announcementBarText ||
+      "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
+  };
+  const brand = {
+    storeName: storeSettings.storeName || "Aranya Organics",
+    tagline: storeSettings.tagline || "Pure · Traceable · Organic",
+    logoUrl: (storeSettings.logoUrl || "").trim(),
+  };
+
   useEffect(() => {
-    const loadSettings = () => {
-      fetch("/api/storefront/settings", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((raw) => {
-          const s = raw?.data?.settings ?? raw?.settings;
-          if (!s) return;
-          setAnnouncement({
-            enabled: s.announcementBarEnabled !== false,
-            text:
-              s.announcementBarText ||
-              "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
-          });
-          setLogoError(false);
-          setBrand({
-            storeName: s.storeName || "Aranya Organics",
-            tagline: s.tagline || "Pure · Traceable · Organic",
-            logoUrl: (s.logoUrl || "").trim(),
-          });
-        })
-        .catch(() => {});
-    };
-    loadSettings();
-    window.addEventListener("aranya-theme-updated", loadSettings);
-    return () => window.removeEventListener("aranya-theme-updated", loadSettings);
-  }, []);
+    setLogoError(false);
+  }, [brand.logoUrl]);
 
   useEffect(() => {
     const t = setTimeout(async () => {

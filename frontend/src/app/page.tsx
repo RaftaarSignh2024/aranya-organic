@@ -41,9 +41,9 @@ async function getHomeData() {
     try {
       const signal = AbortSignal.timeout(4000);
       const [catRes, prodRes, secRes] = await Promise.all([
-        fetch(`${apiBase}/api/categories`, { cache: "no-store", signal }),
-        fetch(`${apiBase}/api/products?limit=24`, { cache: "no-store", signal }),
-        fetch(`${apiBase}/api/storefront/sections`, { cache: "no-store", signal }),
+        fetch(`${apiBase}/api/categories`, { next: { revalidate: 30 }, signal }),
+        fetch(`${apiBase}/api/products?limit=24`, { next: { revalidate: 30 }, signal }),
+        fetch(`${apiBase}/api/storefront/sections`, { next: { revalidate: 30 }, signal }),
       ]);
       if (catRes.ok && prodRes.ok) {
         const catJson = await catRes.json();

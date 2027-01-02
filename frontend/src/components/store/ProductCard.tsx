@@ -74,7 +74,7 @@ export function ProductCard({
     return (
       <div className="card-organic flex flex-col gap-5 p-4 sm:flex-row sm:items-center">
         <Link href={url} className="relative h-44 w-full shrink-0 overflow-hidden rounded-xl bg-[#F8F7F1] sm:w-44">
-          <img src={imgUrl} alt={product.name} className="h-full w-full object-cover" />
+          <img src={imgUrl} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
         </Link>
         <div className="flex flex-1 flex-col justify-between gap-2">
           <div>
@@ -132,6 +132,8 @@ export function ProductCard({
           <img
             src={imgUrl}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
           />
         </Link>

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   Post,
   Query,
@@ -19,30 +20,35 @@ export class CatalogController {
   constructor(private catalogService: CatalogService) {}
 
   @Get('storefront/settings')
+  @Header('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
   @ResponseMessage('Storefront settings fetched successfully.')
   getPublicSettings() {
     return this.catalogService.getPublicSettings();
   }
 
   @Get('storefront/return-policy')
+  @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
   @ResponseMessage('Return policy fetched successfully.')
   getReturnPolicy() {
     return this.catalogService.getReturnPolicy();
   }
 
   @Get('storefront/sections')
+  @Header('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
   @ResponseMessage('Homepage sections fetched successfully.')
   getHomepageSections() {
     return this.catalogService.getHomepageSections();
   }
 
   @Get('categories')
+  @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
   @ResponseMessage('Categories fetched successfully.')
   getCategories() {
     return this.catalogService.listCategoriesAndBrands();
   }
 
   @Get('products')
+  @Header('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
   @ResponseMessage('Products fetched successfully.')
   listProducts(
     @Query('q') q?: string,

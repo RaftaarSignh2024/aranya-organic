@@ -28,6 +28,35 @@ export interface AuthUser {
   segment?: string;
 }
 
+export interface PublicStoreSettings {
+  storeName: string;
+  tagline: string;
+  logoUrl: string;
+  supportEmail: string;
+  supportPhone: string;
+  address: string;
+  announcementBarEnabled: boolean;
+  announcementBarText: string;
+  themePrimary?: string;
+  themeSecondary?: string;
+  themeBackground?: string;
+  themeSurface?: string;
+  themeAccent?: string;
+  themeText?: string;
+}
+
+const DEFAULT_PUBLIC_SETTINGS: PublicStoreSettings = {
+  storeName: "Aranya Organics",
+  tagline: "Pure · Traceable · Organic",
+  logoUrl: "",
+  supportEmail: "care@aranyaorganics.in",
+  supportPhone: "+91 22 4890 1200",
+  address: "Bandra West, Mumbai 400050",
+  announcementBarEnabled: true,
+  announcementBarText:
+    "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
+};
+
 interface StoreContextValue {
   cart: CartItem[];
   cartCount: number;
@@ -49,6 +78,7 @@ interface StoreContextValue {
   setQuickViewSlug: (slug: string | null) => void;
   toast: string | null;
   showToast: (msg: string) => void;
+  storeSettings: PublicStoreSettings;
 }
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
@@ -64,6 +94,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [quickViewSlug, setQuickViewSlug] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [storeSettings, setStoreSettings] = useState<PublicStoreSettings>(
+    DEFAULT_PUBLIC_SETTINGS
+  );
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -142,14 +175,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const pathname = usePathname();
 
-  const applyThemeFromSettings = useCallback(async () => {
-    try {
-      const res = await fetch("/api/storefront/settings", { cache: "no-store" });
-      if (!res.ok) return;
-      const raw = await res.json();
-      const s = raw?.data?.settings ?? raw?.settings;
-      if (!s) return;
-
+  const applyThemeColors = useCallback(
+    (s: PublicStoreSettings) => {
       const primary = s.themePrimary || "#285943";
       const secondary = s.themeSecondary || "#6B9B65";
       const bg = s.themeBackground || "#F8F7F1";
@@ -207,17 +234,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       } else if (el) {
         el.remove();
       }
+    },
+    [pathname]
+  );
+
+  const fetchStoreSettings = useCallback(async (bustCache = false) => {
+    try {
+      const res = await fetch("/api/storefront/settings", {
+        cache: bustCache ? "no-store" : "default",
+      });
+      if (!res.ok) return;
+      const raw = await res.json();
+      const s = (raw?.data?.settings ?? raw?.settings) as PublicStoreSettings | undefined;
+      if (!s) return;
+      setStoreSettings((prev) => ({ ...prev, ...s }));
     } catch {
       // ignore
     }
-  }, [pathname]);
+  }, []);
 
   useEffect(() => {
-    applyThemeFromSettings();
-    const onThemeUpdated = () => applyThemeFromSettings();
+    fetchStoreSettings(false);
+    const onThemeUpdated = () => fetchStoreSettings(true);
     window.addEventListener("aranya-theme-updated", onThemeUpdated);
     return () => window.removeEventListener("aranya-theme-updated", onThemeUpdated);
-  }, [applyThemeFromSettings]);
+  }, [fetchStoreSettings]);
+
+  useEffect(() => {
+    applyThemeColors(storeSettings);
+  }, [storeSettings, applyThemeColors]);
 
   const logout = async () => {
     await apiJson("/api/auth/logout", { method: "POST" });
@@ -311,6 +356,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setQuickViewSlug,
         toast,
         showToast,
+        storeSettings,
       }}
     >
       {children}

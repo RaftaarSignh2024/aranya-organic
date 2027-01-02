@@ -3,41 +3,25 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Leaf, Mail, Phone, MapPin, Award } from "lucide-react";
+import { useStore } from "@/components/providers/StoreProvider";
 
 export function Footer() {
+  const { storeSettings } = useStore();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<string | null>(null);
-  const [contact, setContact] = useState({
-    storeName: "Aranya Organics",
-    logoUrl: "",
-    phone: "+91 22 4890 1200",
-    email: "care@aranyaorganics.in",
-    address: "Bandra West, Mumbai 400050",
-  });
   const [logoError, setLogoError] = useState(false);
 
+  const contact = {
+    storeName: storeSettings.storeName || "Aranya Organics",
+    logoUrl: (storeSettings.logoUrl || "").trim(),
+    phone: storeSettings.supportPhone || "+91 22 4890 1200",
+    email: storeSettings.supportEmail || "care@aranyaorganics.in",
+    address: storeSettings.address || "Bandra West, Mumbai 400050",
+  };
+
   useEffect(() => {
-    const loadSettings = () => {
-      fetch("/api/storefront/settings", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((raw) => {
-          const s = raw?.data?.settings ?? raw?.settings;
-          if (!s) return;
-          setLogoError(false);
-          setContact({
-            storeName: s.storeName || "Aranya Organics",
-            logoUrl: (s.logoUrl || "").trim(),
-            phone: s.supportPhone || "+91 22 4890 1200",
-            email: s.supportEmail || "care@aranyaorganics.in",
-            address: s.address || "Bandra West, Mumbai 400050",
-          });
-        })
-        .catch(() => {});
-    };
-    loadSettings();
-    window.addEventListener("aranya-theme-updated", loadSettings);
-    return () => window.removeEventListener("aranya-theme-updated", loadSettings);
-  }, []);
+    setLogoError(false);
+  }, [contact.logoUrl]);
 
   const subscribe = async (e: React.FormEvent) => {
     e.preventDefault();
