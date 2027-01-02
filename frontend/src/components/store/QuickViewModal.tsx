@@ -11,6 +11,7 @@ interface QuickProduct {
   id: string;
   name: string;
   slug: string;
+  category?: { slug?: string; name?: string };
   shortDescription: string;
   origin: string;
   certifications: string;
@@ -147,7 +148,7 @@ export function QuickViewModal() {
               <ShoppingBag className="h-4 w-4" /> Add to Cart
             </button>
             <Link
-              href={`/product/${product.slug}`}
+              href={`/${product.category?.slug || "organic"}/${product.slug}`}
               onClick={() => setQuickViewSlug(null)}
               className="rounded-xl border border-[#E9DDC5] px-4 py-2.5 text-sm font-semibold text-[#26352B] hover:bg-[#F8F7F1]"
             >

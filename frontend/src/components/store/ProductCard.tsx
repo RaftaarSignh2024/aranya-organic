@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Heart, Eye, ShieldCheck, ShoppingBag, Star } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
-import { calculateDiscountPct, formatCurrency } from "@/lib/format";
+import { calculateDiscountPct, formatCurrency, productHref } from "@/lib/format";
 
 export interface ProductCardData {
   id: string;
@@ -68,10 +68,12 @@ export function ProductCard({
     });
   };
 
+  const url = productHref(product.slug, product.category?.slug);
+
   if (layout === "list") {
     return (
       <div className="card-organic flex flex-col gap-5 p-4 sm:flex-row sm:items-center">
-        <Link href={`/product/${product.slug}`} className="relative h-44 w-full shrink-0 overflow-hidden rounded-xl bg-[#F8F7F1] sm:w-44">
+        <Link href={url} className="relative h-44 w-full shrink-0 overflow-hidden rounded-xl bg-[#F8F7F1] sm:w-44">
           <img src={imgUrl} alt={product.name} className="h-full w-full object-cover" />
         </Link>
         <div className="flex flex-1 flex-col justify-between gap-2">
@@ -87,7 +89,7 @@ export function ProductCard({
                 <span className="rounded-full bg-[#E9DDC5] px-2.5 py-0.5 text-[11px] font-semibold text-[#26352B]">{discount}% Off</span>
               )}
             </div>
-            <Link href={`/product/${product.slug}`} className="mt-2 block font-serif text-lg font-bold text-[#26352B] hover:text-[#285943]">
+            <Link href={url} className="mt-2 block font-serif text-lg font-bold text-[#26352B] hover:text-[#285943]">
               {product.name}
             </Link>
             <p className="mt-1 text-sm text-[#26352B]/70">{product.shortDescription}</p>
@@ -126,7 +128,7 @@ export function ProductCard({
   return (
     <div className="card-organic group flex flex-col overflow-hidden p-3.5 transition-all duration-300 hover:-translate-y-1">
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#F8F7F1]">
-        <Link href={`/product/${product.slug}`} className="block h-full w-full">
+        <Link href={url} className="block h-full w-full">
           <img
             src={imgUrl}
             alt={product.name}
@@ -191,7 +193,7 @@ export function ProductCard({
           </div>
 
           <Link
-            href={`/product/${product.slug}`}
+            href={url}
             className="mt-1.5 block font-serif text-base font-semibold leading-snug text-[#26352B] hover:text-[#285943]"
           >
             {product.name}

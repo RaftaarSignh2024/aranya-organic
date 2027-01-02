@@ -16,13 +16,14 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, productHref } from "@/lib/format";
 import { apiJson } from "@/lib/api";
 
 interface SearchHit {
   id: string;
   name: string;
   slug: string;
+  category?: { slug?: string };
   images: { url: string }[];
   variants: { sellingPrice: number }[];
 }
@@ -43,6 +44,7 @@ export function Navbar() {
     tagline: "Pure · Traceable · Organic",
     logoUrl: "",
   });
+  const [logoError, setLogoError] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -58,10 +60,11 @@ export function Navbar() {
               s.announcementBarText ||
               "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
           });
+          setLogoError(false);
           setBrand({
             storeName: s.storeName || "Aranya Organics",
             tagline: s.tagline || "Pure · Traceable · Organic",
-            logoUrl: s.logoUrl || "",
+            logoUrl: (s.logoUrl || "").trim(),
           });
         })
         .catch(() => {});
@@ -111,10 +114,11 @@ export function Navbar() {
           </button>
 
           <Link href="/" className="flex items-center gap-2.5">
-            {brand.logoUrl ? (
+            {brand.logoUrl && !logoError ? (
               <img
                 src={brand.logoUrl}
                 alt={brand.storeName}
+                onError={() => setLogoError(true)}
                 className="h-9 w-9 rounded-xl object-contain"
               />
             ) : (
@@ -167,7 +171,7 @@ export function Navbar() {
                 {hits.map((h) => (
                   <Link
                     key={h.id}
-                    href={`/product/${h.slug}`}
+                    href={productHref(h.slug, h.category?.slug)}
                     className="flex items-center gap-3 rounded-xl p-2 hover:bg-[#F8F7F1]"
                   >
                     <img

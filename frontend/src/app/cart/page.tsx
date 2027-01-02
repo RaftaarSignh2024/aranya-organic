@@ -43,7 +43,7 @@ export default function CartPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <Link
-                      href={`/product/${item.slug}`}
+                      href={`/organic/${item.slug}`}
                       className="font-serif text-base font-bold text-[#26352B] hover:text-[#285943]"
                     >
                       {item.name}

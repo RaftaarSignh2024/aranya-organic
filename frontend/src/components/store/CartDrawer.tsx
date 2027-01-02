@@ -88,7 +88,7 @@ export function CartDrawer() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <Link
-                          href={`/product/${item.slug}`}
+                          href={`/organic/${item.slug}`}
                           onClick={() => setIsCartOpen(false)}
                           className="text-sm font-semibold text-[#26352B] hover:text-[#285943]"
                         >

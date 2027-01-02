@@ -6,12 +6,20 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     const nestUrl = process.env.NEST_BACKEND_URL;
-    if (!nestUrl) return [];
     return {
-      beforeFiles: [
+      beforeFiles: nestUrl
+        ? [
+            {
+              source: "/api/:path*",
+              destination: `${nestUrl.replace(/\/$/, "")}/api/:path*`,
+            },
+          ]
+        : [],
+      afterFiles: [
         {
-          source: "/api/:path*",
-          destination: `${nestUrl.replace(/\/$/, "")}/api/:path*`,
+          source:
+            "/:category((?!admin|api|_next|images|product|account|cart|checkout|login|shop|return-policy).*)/:slug",
+          destination: "/product/:slug",
         },
       ],
     };

@@ -14,6 +14,7 @@ export function Footer() {
     email: "care@aranyaorganics.in",
     address: "Bandra West, Mumbai 400050",
   });
+  const [logoError, setLogoError] = useState(false);
 
   useEffect(() => {
     const loadSettings = () => {
@@ -22,9 +23,10 @@ export function Footer() {
         .then((raw) => {
           const s = raw?.data?.settings ?? raw?.settings;
           if (!s) return;
+          setLogoError(false);
           setContact({
             storeName: s.storeName || "Aranya Organics",
-            logoUrl: s.logoUrl || "",
+            logoUrl: (s.logoUrl || "").trim(),
             phone: s.supportPhone || "+91 22 4890 1200",
             email: s.supportEmail || "care@aranyaorganics.in",
             address: s.address || "Bandra West, Mumbai 400050",
@@ -59,10 +61,11 @@ export function Footer() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5">
-              {contact.logoUrl ? (
+              {contact.logoUrl && !logoError ? (
                 <img
                   src={contact.logoUrl}
                   alt={contact.storeName}
+                  onError={() => setLogoError(true)}
                   className="h-9 w-9 rounded-xl bg-white/95 object-contain p-0.5"
                 />
               ) : (
@@ -91,8 +94,8 @@ export function Footer() {
           <div>
             <h4 className="font-serif text-base font-semibold text-white">Shop Categories</h4>
             <ul className="mt-4 space-y-2 text-sm text-[#E9DDC5]/80">
-              <li><Link href="/product/normal-a2-gir-cow-bilona-ghee" className="hover:text-white">Normal A2 Bilona Ghee</Link></li>
-              <li><Link href="/product/turmeric-infused-a2-bilona-ghee" className="hover:text-white">Turmeric Infused Ghee</Link></li>
+              <li><Link href="/organic-ghee/normal-a2-gir-cow-bilona-ghee" className="hover:text-white">Normal A2 Bilona Ghee</Link></li>
+              <li><Link href="/organic-ghee/turmeric-infused-a2-bilona-ghee" className="hover:text-white">Turmeric Infused Ghee</Link></li>
               <li><Link href="/shop?category=tea-herbal-tea" className="hover:text-white">Variety of Teas</Link></li>
               <li><Link href="/shop?category=organic-honey" className="hover:text-white">Raw Organic Honey</Link></li>
             </ul>
