@@ -148,10 +148,20 @@ const DEFAULTS: StoreSettings = {
   themeText: "#26352B",
 };
 
+interface CouponOption {
+  id: string;
+  code: string;
+  discountType: string;
+  discountValue: number;
+  description?: string;
+}
+
 export default function AdminSettingsPage() {
   const { showToast } = useStore();
   const [tab, setTab] = useState<"general" | "theme" | "shipping" | "payment" | "operations" | "seo">("general");
   const [form, setForm] = useState<StoreSettings>(DEFAULTS);
+  const [coupons, setCoupons] = useState<CouponOption[]>([]);
+  const [selectedCoupon, setSelectedCoupon] = useState<string>("ORGANIC10");
   const [saving, setSaving] = useState(false);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -185,10 +195,39 @@ export default function AdminSettingsPage() {
     reader.readAsDataURL(file);
   };
 
+  const buildAnnouncementStatement = (
+    price: number,
+    code: string,
+    couponList: CouponOption[]
+  ) => {
+    const cleanPrice = Math.max(0, Number(price) || 0);
+    const base = `Free organic shipping on orders above ₹${cleanPrice}`;
+    if (!code) return base;
+    const match = couponList.find((c) => c.code === code);
+    if (!match) return `${base} · Use code ${code}`;
+    const discountLabel =
+      match.discountType === "PERCENTAGE"
+        ? `${match.discountValue}% off`
+        : `₹${match.discountValue} off`;
+    return `${base} · Use code ${match.code} for ${discountLabel}`;
+  };
+
   const load = useCallback(async () => {
-    const { ok, data } = await apiJson<{ settings?: StoreSettings }>("/api/admin/settings");
-    if (ok && data?.settings) {
-      setForm({ ...DEFAULTS, ...data.settings });
+    const [settingsRes, marketingRes] = await Promise.all([
+      apiJson<{ settings?: StoreSettings }>("/api/admin/settings"),
+      apiJson<{ coupons?: CouponOption[] }>("/api/admin/marketing"),
+    ]);
+    const loadedCoupons = marketingRes.ok ? marketingRes.data?.coupons || [] : [];
+    setCoupons(loadedCoupons);
+
+    if (settingsRes.ok && settingsRes.data?.settings) {
+      const merged = { ...DEFAULTS, ...settingsRes.data.settings };
+      setForm(merged);
+      const matched = loadedCoupons.find((c) =>
+        (merged.announcementBarText || "").includes(c.code)
+      );
+      if (matched) setSelectedCoupon(matched.code);
+      else if (loadedCoupons[0]) setSelectedCoupon("");
     }
   }, []);
 
@@ -373,8 +412,87 @@ export default function AdminSettingsPage() {
                 />
                 Show Top Announcement Bar on Storefront
               </label>
+
+              <div className="grid gap-3 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-3.5 sm:grid-cols-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-[#26352B]/75">
+                    Free Shipping Above (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.freeShippingThreshold}
+                    onChange={(e) => {
+                      const nextPrice = Number(e.target.value);
+                      setForm((f) => ({
+                        ...f,
+                        freeShippingThreshold: nextPrice,
+                        announcementBarText: buildAnnouncementStatement(
+                          nextPrice,
+                          selectedCoupon,
+                          coupons
+                        ),
+                      }));
+                    }}
+                    className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-[#285943]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-semibold text-[#26352B]/75">
+                    Existing Coupon Code
+                  </label>
+                  <select
+                    value={selectedCoupon}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setSelectedCoupon(code);
+                      setForm((f) => ({
+                        ...f,
+                        announcementBarText: buildAnnouncementStatement(
+                          f.freeShippingThreshold,
+                          code,
+                          coupons
+                        ),
+                      }));
+                    }}
+                    className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-[#285943]"
+                  >
+                    <option value="">No Coupon</option>
+                    {coupons.map((c) => (
+                      <option key={c.id} value={c.code}>
+                        {c.code} (
+                        {c.discountType === "PERCENTAGE"
+                          ? `${c.discountValue}% off`
+                          : `₹${c.discountValue} off`}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        announcementBarText: buildAnnouncementStatement(
+                          f.freeShippingThreshold,
+                          selectedCoupon,
+                          coupons
+                        ),
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#285943] bg-white px-3 py-2 text-xs font-semibold text-[#285943] hover:bg-[#285943] hover:text-white"
+                  >
+                    Generate Statement
+                  </button>
+                </div>
+              </div>
+
               <div>
-                <label className="text-xs font-medium">Top Announcement Bar Text</label>
+                <label className="text-xs font-medium">Generated Announcement Statement</label>
                 <input
                   value={form.announcementBarText}
                   onChange={(e) =>
