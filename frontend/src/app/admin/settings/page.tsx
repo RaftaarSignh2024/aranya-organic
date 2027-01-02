@@ -374,7 +374,7 @@ export default function AdminSettingsPage() {
                 Show Top Announcement Bar on Storefront
               </label>
               <div>
-                <label className="text-xs font-medium">Announcement Bar Text</label>
+                <label className="text-xs font-medium">Top Announcement Bar Text</label>
                 <input
                   value={form.announcementBarText}
                   onChange={(e) =>
@@ -382,6 +382,16 @@ export default function AdminSettingsPage() {
                   }
                   className="mt-1 w-full rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-sm outline-none"
                 />
+              </div>
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" />
+                  {saving ? "Saving..." : "Save Brand & Announcement"}
+                </button>
               </div>
             </div>
           </div>

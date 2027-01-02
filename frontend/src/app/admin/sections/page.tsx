@@ -64,6 +64,11 @@ export default function AdminSectionsPage() {
   const [saving, setSaving] = useState(false);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [savingContent, setSavingContent] = useState(false);
+  const [announcementEnabled, setAnnouncementEnabled] = useState(true);
+  const [announcementText, setAnnouncementText] = useState(
+    "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off"
+  );
+  const [savingBanner, setSavingBanner] = useState(false);
 
   useEffect(() => {
     fetch("/api/admin/sections", { credentials: "include" })
@@ -96,6 +101,23 @@ export default function AdminSectionsPage() {
       .then((raw) => {
         const d = unwrapApi<{ products?: ProductOption[] }>(raw);
         setProducts(d.products || []);
+      });
+
+    fetch("/api/admin/settings", { credentials: "include" })
+      .then((r) => r.json())
+      .then((raw) => {
+        const d = unwrapApi<{
+          settings?: {
+            announcementBarEnabled?: boolean;
+            announcementBarText?: string;
+          };
+        }>(raw);
+        if (d?.settings) {
+          setAnnouncementEnabled(d.settings.announcementBarEnabled !== false);
+          if (d.settings.announcementBarText) {
+            setAnnouncementText(d.settings.announcementBarText);
+          }
+        }
       });
   }, []);
 
@@ -153,6 +175,28 @@ export default function AdminSectionsPage() {
         ? message || "Testimonials & Food Wisdom Guides published!"
         : message || "Failed to save"
     );
+  };
+
+  const saveAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBanner(true);
+    const { ok, message } = await apiJson("/api/admin/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        settings: {
+          announcementBarEnabled: announcementEnabled,
+          announcementBarText: announcementText,
+        },
+      }),
+    });
+    setSavingBanner(false);
+    if (ok) {
+      window.dispatchEvent(new Event("aranya-theme-updated"));
+      showToast("Top announcement bar updated!");
+    } else {
+      showToast(message || "Failed to update announcement bar");
+    }
   };
 
   const addCustomSection = () => {
@@ -292,7 +336,40 @@ export default function AdminSectionsPage() {
       </div>
 
       {activeTab === "sections" ? (
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6">
+          {/* Top Announcement Bar Editor */}
+          <form
+            onSubmit={saveAnnouncement}
+            className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#E9DDC5] bg-white p-4"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-[#285943]">
+              <span>Top Announcement Bar</span>
+              <label className="inline-flex items-center gap-1.5 font-medium text-[#26352B]">
+                <input
+                  type="checkbox"
+                  checked={announcementEnabled}
+                  onChange={(e) => setAnnouncementEnabled(e.target.checked)}
+                />
+                Visible
+              </label>
+            </div>
+            <input
+              value={announcementText}
+              onChange={(e) => setAnnouncementText(e.target.value)}
+              placeholder="Free organic shipping on orders above ₹799..."
+              className="min-w-[260px] flex-1 rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] px-3 py-2 text-xs outline-none focus:border-[#285943]"
+            />
+            <button
+              type="submit"
+              disabled={savingBanner}
+              className="btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-60"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingBanner ? "Saving..." : "Save Banner"}
+            </button>
+          </form>
+
+          <div className="grid gap-6 lg:grid-cols-12">
           {/* Left: Section Selector Rail */}
           <div className="space-y-3 lg:col-span-4">
             <div className="flex items-center justify-between px-1">
@@ -540,6 +617,7 @@ export default function AdminSectionsPage() {
               )}
             </div>
           )}
+        </div>
         </div>
       ) : activeTab === "testimonials" ? (
         <div className="space-y-4">
