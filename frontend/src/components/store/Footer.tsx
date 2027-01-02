@@ -3,35 +3,38 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Leaf, Mail, Phone, MapPin, Award } from "lucide-react";
-import { apiJson } from "@/lib/api";
 
 export function Footer() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [contact, setContact] = useState({
+    storeName: "Aranya Organics",
+    logoUrl: "",
     phone: "+91 22 4890 1200",
     email: "care@aranyaorganics.in",
     address: "Bandra West, Mumbai 400050",
   });
 
   useEffect(() => {
-    apiJson<{
-      settings?: {
-        supportPhone?: string;
-        supportEmail?: string;
-        address?: string;
-      };
-    }>("/api/storefront/settings")
-      .then(({ ok, data }) => {
-        if (ok && data?.settings) {
+    const loadSettings = () => {
+      fetch("/api/storefront/settings", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((raw) => {
+          const s = raw?.data?.settings ?? raw?.settings;
+          if (!s) return;
           setContact({
-            phone: data.settings.supportPhone || "+91 22 4890 1200",
-            email: data.settings.supportEmail || "care@aranyaorganics.in",
-            address: data.settings.address || "Bandra West, Mumbai 400050",
+            storeName: s.storeName || "Aranya Organics",
+            logoUrl: s.logoUrl || "",
+            phone: s.supportPhone || "+91 22 4890 1200",
+            email: s.supportEmail || "care@aranyaorganics.in",
+            address: s.address || "Bandra West, Mumbai 400050",
           });
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    };
+    loadSettings();
+    window.addEventListener("aranya-theme-updated", loadSettings);
+    return () => window.removeEventListener("aranya-theme-updated", loadSettings);
   }, []);
 
   const subscribe = async (e: React.FormEvent) => {
@@ -56,10 +59,18 @@ export function Footer() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6B9B65] text-white">
-                <Leaf className="h-5 w-5" />
-              </div>
-              <span className="font-serif text-xl font-bold">Aranya Organics</span>
+              {contact.logoUrl ? (
+                <img
+                  src={contact.logoUrl}
+                  alt={contact.storeName}
+                  className="h-9 w-9 rounded-xl bg-white/95 object-contain p-0.5"
+                />
+              ) : (
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6B9B65] text-white">
+                  <Leaf className="h-5 w-5" />
+                </div>
+              )}
+              <span className="font-serif text-xl font-bold">{contact.storeName}</span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-[#E9DDC5]/80">
               Direct-from-farm certified organic foods, A2 Bilona dairy, and heirloom spices — lab-tested for purity and full traceability.

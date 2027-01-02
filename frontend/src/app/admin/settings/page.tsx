@@ -11,7 +11,9 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Trash2,
   Truck,
+  Upload,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { useStore } from "@/components/providers/StoreProvider";
@@ -20,6 +22,7 @@ import { apiJson } from "@/lib/api";
 interface StoreSettings {
   storeName: string;
   tagline: string;
+  logoUrl: string;
   supportEmail: string;
   supportPhone: string;
   whatsappNumber: string;
@@ -103,6 +106,7 @@ const THEME_PRESETS = [
 const DEFAULTS: StoreSettings = {
   storeName: "Aranya Organics",
   tagline: "Pure · Traceable · Organic",
+  logoUrl: "",
   supportEmail: "care@aranyaorganics.in",
   supportPhone: "+91 98200 11223",
   whatsappNumber: "+91 98200 11223",
@@ -149,6 +153,37 @@ export default function AdminSettingsPage() {
   const [tab, setTab] = useState<"general" | "theme" | "shipping" | "payment" | "operations" | "seo">("general");
   const [form, setForm] = useState<StoreSettings>(DEFAULTS);
   const [saving, setSaving] = useState(false);
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Please select a valid image file");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 240;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setForm((f) => ({
+            ...f,
+            logoUrl: canvas.toDataURL("image/png"),
+          }));
+          showToast("Logo ready — click Save Settings to publish");
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
 
   const load = useCallback(async () => {
     const { ok, data } = await apiJson<{ settings?: StoreSettings }>("/api/admin/settings");
@@ -225,11 +260,59 @@ export default function AdminSettingsPage() {
         {tab === "general" && (
           <div className="rounded-2xl border border-[#E9DDC5] bg-white p-6 space-y-4">
             <h2 className="flex items-center gap-2 font-serif text-lg font-bold">
-              <Settings className="h-4 w-4 text-[#285943]" /> Brand &amp; Support Details
+              <Settings className="h-4 w-4 text-[#285943]" /> Website Logo &amp; Brand Details
             </h2>
+
+            {/* Logo Image Upload & Preview */}
+            <div className="rounded-xl border border-[#E9DDC5] bg-[#F8F7F1] p-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E9DDC5] bg-white">
+                  {form.logoUrl ? (
+                    <img
+                      src={form.logoUrl}
+                      alt={form.storeName}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-lg font-bold text-[#285943]">
+                      {form.storeName.charAt(0) || "A"}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#285943] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e4634]">
+                      <Upload className="h-3.5 w-3.5" /> Upload Logo Image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    {form.logoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, logoUrl: "" }))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Reset to Icon
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    value={form.logoUrl}
+                    onChange={(e) => setForm((f) => ({ ...f, logoUrl: e.target.value }))}
+                    placeholder="Or paste logo image URL (leave blank for default leaf icon)"
+                    className="w-full rounded-lg border border-[#E9DDC5] bg-white px-3 py-1.5 text-xs outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-medium">Store Name</label>
+                <label className="text-xs font-medium">Website Logo Text (Store Name)</label>
                 <input
                   value={form.storeName}
                   onChange={(e) => setForm((f) => ({ ...f, storeName: e.target.value }))}
@@ -237,7 +320,7 @@ export default function AdminSettingsPage() {
                 />
               </div>
               <div>
-                <label className="text-xs font-medium">Brand Tagline</label>
+                <label className="text-xs font-medium">Logo Subtitle / Tagline</label>
                 <input
                   value={form.tagline}
                   onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))}

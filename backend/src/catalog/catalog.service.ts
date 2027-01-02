@@ -32,6 +32,7 @@ export class CatalogService {
     const defaults = {
       storeName: 'Aranya Organics',
       tagline: 'Pure · Traceable · Organic',
+      logoUrl: '',
       supportEmail: 'care@aranyaorganics.in',
       supportPhone: '+91 98200 11223',
       whatsappNumber: '+91 98200 11223',

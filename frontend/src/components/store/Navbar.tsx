@@ -38,26 +38,37 @@ export function Navbar() {
     enabled: true,
     text: "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
   });
+  const [brand, setBrand] = useState({
+    storeName: "Aranya Organics",
+    tagline: "Pure · Traceable · Organic",
+    logoUrl: "",
+  });
   const router = useRouter();
 
   useEffect(() => {
-    apiJson<{
-      settings?: {
-        announcementBarEnabled?: boolean;
-        announcementBarText?: string;
-      };
-    }>("/api/storefront/settings")
-      .then(({ ok, data }) => {
-        if (ok && data?.settings) {
+    const loadSettings = () => {
+      fetch("/api/storefront/settings", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((raw) => {
+          const s = raw?.data?.settings ?? raw?.settings;
+          if (!s) return;
           setAnnouncement({
-            enabled: data.settings.announcementBarEnabled !== false,
+            enabled: s.announcementBarEnabled !== false,
             text:
-              data.settings.announcementBarText ||
+              s.announcementBarText ||
               "Free organic shipping on orders above ₹799 · Use code ORGANIC10 for 10% off",
           });
-        }
-      })
-      .catch(() => {});
+          setBrand({
+            storeName: s.storeName || "Aranya Organics",
+            tagline: s.tagline || "Pure · Traceable · Organic",
+            logoUrl: s.logoUrl || "",
+          });
+        })
+        .catch(() => {});
+    };
+    loadSettings();
+    window.addEventListener("aranya-theme-updated", loadSettings);
+    return () => window.removeEventListener("aranya-theme-updated", loadSettings);
   }, []);
 
   useEffect(() => {
@@ -100,16 +111,26 @@ export function Navbar() {
           </button>
 
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#285943] text-[#F8F7F1]">
-              <Leaf className="h-5 w-5" />
-            </div>
+            {brand.logoUrl ? (
+              <img
+                src={brand.logoUrl}
+                alt={brand.storeName}
+                className="h-9 w-9 rounded-xl object-contain"
+              />
+            ) : (
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#285943] text-[#F8F7F1]">
+                <Leaf className="h-5 w-5" />
+              </div>
+            )}
             <div>
               <span className="font-serif text-xl font-bold tracking-tight text-[#285943]">
-                Aranya Organics
+                {brand.storeName}
               </span>
-              <span className="hidden text-[10px] uppercase tracking-[0.2em] text-[#6B9B65] sm:block">
-                Pure · Traceable · Organic
-              </span>
+              {brand.tagline && (
+                <span className="hidden text-[10px] uppercase tracking-[0.2em] text-[#6B9B65] sm:block">
+                  {brand.tagline}
+                </span>
+              )}
             </div>
           </Link>
         </div>
